@@ -394,6 +394,20 @@ Lo demás se revisa antes de `v1.0.0`, cuando entren los datos reales:
    prueba con un despliegue que lleve un commit nuevo: con el mismo código, el build puede
    salir de la caché con el mismo `NEXT_DEPLOYMENT_ID`, y no habría nada que probar.
 
+Los puntos 1 a 3 los comprueba [`revisar-conexion.mjs`](../scripts/revisar-conexion.mjs)
+desde el *Web terminal* de la aplicación, con `node scripts/revisar-conexion.mjs`. Usa la
+`DATABASE_URL` del contenedor, solo lee, nunca muestra la contraseña ni la URL completa, y
+sale con 0 si los tres se cumplen. Si la base cambia de proyecto o de host, se corre otra
+vez.
+
+Sale con 2, sin conectarse, si falta el archivo del CA o si `DATABASE_URL` trae después del
+`?` alguno de `host`, `port`, `user`, `password` u `options`: `pg` usaría esos valores en
+lugar de los de la URL, y las `options` de la URL reemplazan las de `db.ts`, no se suman.
+La zona horaria cuenta solo si viene del rol (`pg_settings.source`). El TLS se juzga
+con lo que ve la aplicación, canal cifrado y certificado validado contra el CA; con la
+conexión directa, además, la base tiene que ver la sesión cifrada. A través de un pooler,
+`pg_stat_ssl` solo describe el tramo del pooler a PostgreSQL.
+
 **También antes de `v1.0.0`:** una segunda aplicación, `bodegasosur-ops`,
 con la credencial del dueño y nada más, que corra `migrate deploy` antes de cada despliegue
 y un `pg_dump` cifrado cada hora hacia un tercer proveedor, con un ensayo de restauración
