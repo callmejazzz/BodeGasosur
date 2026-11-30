@@ -150,7 +150,7 @@ Mientras dure el desarrollo el sistema sigue siendo local ([01-arquitectura.md](
 
 | Pieza | Elección |
 |---|---|
-| Aplicación | Sevalla Application Hosting, **Ashburn** (`us-ashburn-1`, en OCI), con el [`Dockerfile`](../Dockerfile), un pod S1 y una instancia |
+| Aplicación | Sevalla Application Hosting, **Ashburn** (`us-ashburn-1`, en OCI), con el [`Dockerfile`](../Dockerfile): tamaño S1, una instancia y sin autoescalado (ver «Tamaño e instancias») |
 | Dominio | **`bode.gasosurnet.com`**: un `CNAME` a `to.sevalla.app` en el DNS de Cloudflare de `gasosurnet.com`, sin proxy |
 | Base | Supabase Pro, **`us-east-1`** (Virginia del Norte) |
 | Conexión de la aplicación | **Directa** (`db.<proyecto>.supabase.co`), con el complemento IPv4. Supavisor en modo sesión (5432) solo como alternativa; nunca el modo transacción (6543) |
@@ -198,9 +198,13 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
   y las dos URL terminan en `?sslmode=verify-full&sslrootcert=<ruta al CA>`. El motor de
   migraciones de Prisma ignora `verify-full` sin avisar y llama `sslcert` al CA;
   `prisma.config.ts` traduce la URL para él, así que se escribe una sola vez.
-- **Network Restrictions**: la IP de salida de Sevalla y, mientras dure la operación, la de
-  quien migra. Las IPs de salida de Sevalla son compartidas por centro de datos: la lista
-  reduce quién puede intentar conectarse, pero la defensa es la credencial.
+- **Enforce SSL** encendido (*Database → Settings → SSL Configuration*): la base rechaza
+  cualquier conexión sin TLS. Al encenderlo, Supabase cierra solo las conexiones que no lo
+  usan.
+- **Network Restrictions**: la IP de salida de Sevalla en Ashburn, `129.80.131.65/32`, y,
+  mientras dure la operación, la de quien migra. Esa IP la comparten todos los clientes de
+  Sevalla en Ashburn y Sevalla no ofrece una dedicada ([06](06-soporte-sevalla.md) §3): la
+  lista reduce quién puede intentar conectarse, pero la defensa es la credencial.
 - **Una contraseña distinta para cada usuario**, larga, aleatoria y ASCII imprimible. La del
   dueño se cambia en *Project Settings → Database*. La de la aplicación se cambia en
   `DATABASE_URL` y se aplica con `DOTENV_CONFIG_PATH=.env.supabase npm run db:usuario-app`,
@@ -246,12 +250,13 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
   despliegue no corte el servicio.
 - **Caché de borde apagada.** Todas las páginas se renderizan con sesión; cachearlas
   enseñaría la pantalla de una persona a otra. El CDN sirve solo los estáticos.
-- **Preview apps apagadas** hasta confirmar que no heredan la `DATABASE_URL` de
-  producción. Si la heredan, cualquier rama escribiría en el libro real, y eso no se
+- **Preview apps sin la base de producción.** No heredan las variables de la aplicación:
+  reciben las del pipeline y las variables globales de la cuenta
+  ([06](06-soporte-sevalla.md) §6). La cuenta no tiene pipelines ni variables globales. Si
+  algún día se crea un pipeline, ni sus variables de preview ni las globales llevan la
+  `DATABASE_URL` de producción: cualquier rama escribiría en el libro real, y eso no se
   limpia después ([01](01-arquitectura.md) §3.1).
-- **Una instancia.** Si se escala, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` tiene que ser la
-  misma en todas, como variable de build, y los límites de descargas en Excel —que viven
-  en memoria— se contarían por instancia.
+- **S1, una instancia y sin autoescalado**, por las razones de «Tamaño e instancias».
 - **El webhook de Clerk** apunta a `https://<dominio>/api/webhooks/clerk`, con la instancia
   de producción de Clerk.
 - **El webhook de Resend** apunta a `https://<dominio>/api/webhooks/resend` y está suscrito a
@@ -277,6 +282,47 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
 - **Al publicar algo que cambie la alerta,** el cron se ejecuta a mano una vez antes de
   dejarlo programado, y el webhook se prueba con un evento de ejemplo desde el panel de
   Resend.
+
+### Tamaño e instancias
+
+**S1 (0.5 vCPU, 1 GB), una instancia y sin autoescalado**, decidido el 2026-11-25. Del 26 de
+octubre al 25 de noviembre de 2026 la aplicación usó entre 147 y 245 MB de memoria y casi
+nada de CPU, y no se reinició ni una vez. El peor caso medido son tres libros de Excel de
+20,000 filas armándose a la vez: suman 216 MiB a lo normal
+([fase 8](contratos-otros/06-fase-8-reportes.md)), y el código no arma más de tres. Las
+respuestas tardan por las idas y vueltas a Clerk y a Supabase, no por la CPU, así que un
+tamaño mayor no las acelera.
+
+Sevalla trata distinto los dos límites: el proceso que pasa su memoria se detiene con el
+código 137 y se reinicia; el que pasa su CPU solo se frena. La memoria tiene que cubrir los
+picos, y la CPU decide qué tan rápido responde.
+
+**Cuándo cambiar.** Se revisa en *Analytics*, con *Show limit* encendido:
+
+| Señal | Cambio |
+|---|---|
+| Un reinicio con código 137, o picos de memoria arriba del 70 % | **M1** (0.5 vCPU, 2 GB): el doble de memoria con la misma CPU |
+| Pantallas lentas con la CPU en su límite | **C1** (1 vCPU, 1 GB): el doble de CPU con la misma memoria |
+| Las dos señales a la vez | **S2** (1 vCPU, 2 GB) |
+| Un reinicio del contenedor que corte la captura en horario de oficina, o que Gasosur pida respaldo | **Dos instancias**, fijas en *Instance count* |
+
+Cambiar de tamaño es actualizar el proceso y desplegar, y se revierte igual. Los precios no
+suben parejo: S2 cuesta cuatro veces S1 por el doble de recursos, mientras que M1 y C1
+duplican solo lo que falta.
+
+**Antes de pasar a dos instancias**, los límites de descargas en Excel
+([`generaciones.ts`](../src/lib/exportar/generaciones.ts)) se llevan a la base. Hoy viven en
+memoria, y con dos instancias cada una llevaría su cuenta: el doble de descargas por
+usuario, un mismo libro armado dos veces y un 429 que aparece o no según la instancia que
+atienda. Lo demás no cambia: todas las instancias corren la misma imagen y comparten la
+llave de las Server Actions, que viaja en el build; el cron se coordina por la base, y cada
+instancia suma hasta 10 conexiones a Supabase, el pool por omisión de `pg`.
+
+**El autoescalado no se usa.** Agrega instancias cuando el promedio de CPU o de memoria pasa
+una meta, 80 % por omisión, durante un minuto, y luego tarda en arrancarlas. La carga de
+BodeGasosur son ráfagas de segundos que terminan antes, y escalar solo bajo carga haría que
+los límites por instancia cambien sin aviso. Si hace falta respaldo, son dos instancias
+fijas.
 
 ### Versiones sin errores al guardar
 
@@ -334,16 +380,19 @@ carga ni desactiva llaves por su cuenta.
 
 La aplicación corre en Ashburn sobre OCI (verificado el 2026-11-24). **Producción no va
 sobre GCP:** ahí la IP de salida son todos los rangos regionales de Google, y la lista de
-Supabase no filtraría nada. La cuenta no tiene pipelines, así que tampoco hay preview apps
-que hereden las variables de producción.
+Supabase no filtraría nada. La cuenta no tiene pipelines ni variables globales, así que no
+hay preview apps que reciban las variables de producción. El SLA, el mantenimiento y lo
+demás que confirmó soporte están en [06](06-soporte-sevalla.md).
 
 Lo demás se revisa antes de `v1.0.0`, cuando entren los datos reales:
 
 1. Cien `SELECT 1` seguidos de la aplicación a Supabase promedian menos de 3 ms.
 2. `SHOW TimeZone` como usuario de ejecución, por la URL real, responde `UTC`.
 3. `sslmode=verify-full` conecta contra el host real con el CA de `certificates/`.
-4. Desplegar con un formulario abierto recarga la página en vez de fallar al guardar.
-5. Soporte confirma el SLA.
+4. *Enforce SSL* encendido en Supabase, después de comprobar el punto 3.
+5. Desplegar con un formulario abierto recarga la página en vez de fallar al guardar. Se
+   prueba con un despliegue que lleve un commit nuevo: con el mismo código, el build puede
+   salir de la caché con el mismo `NEXT_DEPLOYMENT_ID`, y no habría nada que probar.
 
 **También antes de `v1.0.0`:** una segunda aplicación, `bodegasosur-ops`,
 con la credencial del dueño y nada más, que corra `migrate deploy` antes de cada despliegue
