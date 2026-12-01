@@ -83,3 +83,11 @@ Título con el mismo formato y en español, igual que los commits. Cuerpo del PR
 - Explícame qué hace cada comando antes de ejecutar algo que modifique archivos, la BD o git
 - Al terminar una tarea: resume qué cambiaste y qué falta probar
 - No borres archivos ni código que no entiendas; pregunta primero
+
+## Fuentes de información
+
+- Antes de dar un veredicto, revisa que tus fuentes sean las más actualizadas: la página publicada y su fecha de actualización, no un buscador o índice que pueda estar desfasado (por ejemplo, el `search_docs` de un MCP) ni lo que recuerdes
+- Si hay un repositorio oficial en GitHub, contrasta ahí la información: el archivo vigente en la rama principal y su historial de commits
+- Si las fuentes no coinciden, dímelo y explícame cuál es la más reciente
+- Indícame de dónde obtuviste cada dato: URL y, si la tiene, fecha de actualización
+- Deja abiertas en tu navegador las URL de las fuentes que consultaste
