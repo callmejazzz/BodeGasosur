@@ -6,6 +6,11 @@ servidor con `sslmode=verify-full`. Es público: se versiona.
 1. Supabase → *Database* → *Settings* → *SSL Configuration* → **Download certificate**.
 2. Guárdalo aquí como `supabase-ca.crt`.
 
+**El CA vence el 26 de abril de 2031** (`Supabase Root 2021 CA`). El certificado del
+servidor dura hasta octubre de 2031, pero la cadena deja de validarse el día que vence el
+CA. Antes de esa fecha hay que descargar el nuevo y reemplazar este archivo; si no, la
+aplicación deja de conectarse.
+
 El Dockerfile copia esta carpeta a `/app/certificates`, así que en el contenedor las URL de
 conexión terminan en:
 

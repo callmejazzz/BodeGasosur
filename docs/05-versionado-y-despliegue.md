@@ -199,8 +199,9 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
   migraciones de Prisma ignora `verify-full` sin avisar y llama `sslcert` al CA;
   `prisma.config.ts` traduce la URL para él, así que se escribe una sola vez.
 - **Enforce SSL** encendido (*Database → Settings → SSL Configuration*): la base rechaza
-  cualquier conexión sin TLS. Al encenderlo, Supabase cierra solo las conexiones que no lo
-  usan.
+  cualquier conexión sin TLS. Al encenderlo, Supabase cierra al momento las conexiones sin
+  TLS y deja intactas las que ya lo usan; no reinicia la base. Después se vuelve a correr
+  `revisar-conexion.mjs` y se revisan los resultados.
 - **Network Restrictions**: la IP de salida de Sevalla en Ashburn, `129.80.131.65/32`, y,
   mientras dure la operación, la de quien migra. Esa IP la comparten todos los clientes de
   Sevalla en Ashburn y Sevalla no ofrece una dedicada ([06](06-soporte-sevalla.md) §3): la
@@ -384,12 +385,20 @@ Supabase no filtraría nada. La cuenta no tiene pipelines ni variables globales,
 hay preview apps que reciban las variables de producción. El SLA, el mantenimiento y lo
 demás que confirmó soporte están en [06](06-soporte-sevalla.md).
 
-Lo demás se revisa antes de `v1.0.0`, cuando entren los datos reales:
+Lo demás se revisa antes de `v1.0.0`, cuando entren los datos reales. Los puntos 1 a 4 ya
+están comprobados; falta el 5:
 
 1. Cien `SELECT 1` seguidos de la aplicación a Supabase promedian menos de 3 ms.
+   **Comprobado el 2026-12-01:** 1.70 ms (p95 1.78, máximo 1.83).
 2. `SHOW TimeZone` como usuario de ejecución, por la URL real, responde `UTC`.
+   **Comprobado el 2026-12-01:** `UTC` e `idle_in_transaction_session_timeout` en `30s`, los
+   dos del rol, con el usuario `bodegasosur_app`.
 3. `sslmode=verify-full` conecta contra el host real con el CA de `certificates/`.
+   **Comprobado el 2026-12-01:** conexión directa, TLS 1.3 (`TLS_AES_256_GCM_SHA384`) y
+   certificado validado contra el CA; la base también ve la sesión cifrada.
 4. *Enforce SSL* encendido en Supabase, después de comprobar el punto 3.
+   **Comprobado el 2026-12-01:** encendido, y `revisar-conexion.mjs` volvió a cumplir los
+   puntos 1 a 3 con la aplicación respondiendo normal.
 5. Desplegar con un formulario abierto recarga la página en vez de fallar al guardar. Se
    prueba con un despliegue que lleve un commit nuevo: con el mismo código, el build puede
    salir de la caché con el mismo `NEXT_DEPLOYMENT_ID`, y no habría nada que probar.
