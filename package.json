@@ -24,6 +24,7 @@
     "db:fixtures": "tsx prisma/fixtures.ts",
     "datos:migrar": "tsx prisma/migracion-datos/migrar.ts",
     "acceso:arranque": "tsx scripts/arranque-superadmin.ts",
+    "acceso:reenlazar": "tsx scripts/reenlazar-clerk.ts",
     "prod:bootstrap": "tsx scripts/bootstrap-produccion.ts",
     "test": "vitest run",
     "correo:muestra": "tsx scripts/muestra-correo.tsx",

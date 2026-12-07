@@ -353,6 +353,7 @@ BodeGasosur/
 │  ├─ armar-migracion.sh          # Junta prisma/sql/ con el DDL generado
 │  ├─ arranque-superadmin.ts      # El primer Superadmin, desde su identidad en Clerk
 │  ├─ llaves-clerk.ts              # Carga manual de llaves públicas de Clerk
+│  ├─ reenlazar-clerk.ts          # Reenlaza los usuarios al cambiar de instancia de Clerk
 │  └─ bootstrap-produccion.ts     # Plan B: producción limpia, manual y con confirmación
 ├─ certificates/                  # El CA de Supabase, para sslmode=verify-full
 ├─ prisma.config.ts               # Prisma 7 lee aquí la URL de conexión

@@ -377,6 +377,37 @@ anterior y hayan transcurrido al menos 60 segundos desde su último uso posible,
 puede desactivarla con `npm run db:llaves-clerk -- --desactivar <kid>`. El monitor no
 carga ni desactiva llaves por su cuenta.
 
+**Cambio de instancia de Clerk** (por ejemplo, de la de desarrollo a la de producción). La
+instancia nueva no trae usuarios y le da a cada persona otro identificador, pero cada
+`Usuario` sigue ligado al de la anterior, y el trigger `clerk_user_id_inmutable` impide
+cambiarlo. Sin reenlazar, nadie entra. Desde una terminal con la IP en *Network
+Restrictions* de Supabase, y cada comando con `DOTENV_CONFIG_PATH=.env.supabase` delante;
+sin él, el script usa el `.env` local y revisa la base de desarrollo:
+
+1. `npm run db:llaves-clerk -- --emisor <Frontend API de la instancia nueva>`. Las llaves
+   nuevas conviven con las anteriores, así que la aplicación sigue funcionando.
+2. En la instancia nueva, una cuenta por cada usuario activo, con el mismo correo. Su
+   configuración tiene que coincidir con la de la anterior, y conviene compararlas antes
+   de seguir: si *Organizations* está encendida con membresía obligatoria, Clerk pide crear
+   una organización al iniciar sesión y nadie entra. Los proveedores sociales, en
+   producción, piden credenciales propias.
+3. `npm run acceso:reenlazar`, con `DATABASE_URL_MIGRACIONES` y la `CLERK_SECRET_KEY` de la
+   instancia nueva (`sk_live_`). Busca a cada usuario activo por su correo, muestra el
+   identificador anterior y el nuevo, y pide teclear `REENLAZAR`. Aplica todo en una
+   transacción que apaga el trigger solo dentro de ella; cada cambio queda en la bitácora
+   con origen `reenlace-clerk`. Si alguien falta, si un correo da más de una identidad o si
+   la identidad ya es de otro usuario, no cambia nada. Los inactivos conservan su
+   identidad anterior.
+4. Enseguida, en Sevalla, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` y
+   `CLERK_WEBHOOK_SIGNING_SECRET` de la instancia nueva, y un despliegue: desde el reenlace,
+   las sesiones de la instancia anterior ya no tienen acceso. Hasta ese despliegue, el
+   webhook de la instancia nueva recibe `400 Firma inválida`. Después, esas entregas se
+   recuperan desde el panel de Clerk con *Recover failed messages*.
+5. `npm run db:probar-token` con un token de la instancia nueva. Después, desactivar la
+   llave anterior con `npm run db:llaves-clerk -- --desactivar <kid>` y quitar de la
+   instancia anterior el webhook que apunte a producción.
+6. Al terminar, quitar la IP de *Network Restrictions*.
+
 ### Revisión pendiente antes de `v1.0.0`
 
 La aplicación corre en Ashburn sobre OCI (verificado el 2026-11-24). **Producción no va
