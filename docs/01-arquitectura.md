@@ -206,6 +206,9 @@ Tres consecuencias que se siguen:
   Server Action es una URL propia e invocable directamente, y `clerkMiddleware()` no la
   protege — CVE-2025-29927 fue exactamente esa clase de defecto. La frontera está en
   `accionProtegida` (§4.1).
+- **Solo cuentan las sesiones emitidas para esta aplicación.** `clerkMiddleware()` recibe
+  `authorizedParties` con el origen de `URL_APLICACION`, y Clerk trata como sesión cerrada
+  un token cuyo `azp` sea otro, por ejemplo el de otro subdominio de `gasosurnet.com`.
 
 ### 3.7 Un invariante que solo está escrito en español no existe
 

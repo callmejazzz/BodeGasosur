@@ -1,6 +1,10 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
+import { origenesAutorizados } from "@/lib/origenes-autorizados";
 
-export default clerkMiddleware();
+export default clerkMiddleware(
+  () => undefined,
+  () => ({ authorizedParties: origenesAutorizados() }),
+);
 
 export const config = {
   matcher: [

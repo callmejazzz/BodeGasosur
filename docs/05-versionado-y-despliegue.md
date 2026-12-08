@@ -244,8 +244,10 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
   migraciones ni la credencial del dueño.
 - **Variables.** Al construir: las `NEXT_PUBLIC_*`, que quedan incrustadas en el navegador.
   En ejecución: `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`,
-  `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` y, para la alerta diaria, `RESEND_API_KEY`,
-  `RESEND_WEBHOOK_SECRET`, `CORREO_REMITENTE`, `CRON_SECRET` y `URL_APLICACION`. **Nunca `DATABASE_URL_MIGRACIONES`:** en Sevalla las variables son de la aplicación, no del proceso, y cualquier proceso la vería.
+  `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `URL_APLICACION` y, para la alerta diaria,
+  `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `CORREO_REMITENTE` y `CRON_SECRET`.
+  `URL_APLICACION` es además el único origen cuyas sesiones de Clerk se aceptan; sin ella,
+  en producción, ninguna petición pasa de `src/proxy.ts`. **Nunca `DATABASE_URL_MIGRACIONES`:** en Sevalla las variables son de la aplicación, no del proceso, y cualquier proceso la vería.
 - **Readiness y liveness en `/api/salud`**, que no consulta la base: si Supabase cae,
   reiniciar la aplicación en bucle no arregla nada. La readiness es lo que hace que un
   despliegue no corte el servicio.
