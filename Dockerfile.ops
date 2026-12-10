@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1
+
+# bodegasosur-ops: la única imagen con la credencial del dueño.
+# Su job «Before deployment» aplica las migraciones y su cron respalda la base cada
+# hora. No atiende peticiones: el proceso web queda en 0 instancias.
+
+FROM node:24-bookworm-slim
+WORKDIR /app
+
+# pg_dump tiene que ser de la versión de la base o más nuevo: Supabase corre 17.
+# La llave del repositorio de PostgreSQL se verifica contra su huella publicada.
+ARG HUELLA_PGDG=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl gpg openssl tzdata \
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | grep -q "^fpr:::::::::${HUELLA_PGDG}:" \
+ && printf '%s\n' 'Types: deb' 'URIs: https://apt.postgresql.org/pub/repos/apt' 'Suites: bookworm-pgdg' \
+      'Components: main' 'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' \
+      > /etc/apt/sources.list.d/pgdg.sources \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-17 \
+ && apt-get purge -y gpg && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/*
+
+# age 1.4 para llaves poscuánticas (Debian trae 1.1, sin ellas), del release oficial y
+# verificado contra su SHA-256. AGE_PQC_REQUIRED=YES rechaza cualquier llave que no lo sea.
+ARG VERSION_AGE=v1.4.0
+RUN case "$(dpkg --print-architecture)" in \
+      amd64) sha=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd; arq=amd64 ;; \
+      arm64) sha=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436; arq=arm64 ;; \
+      *) echo "age no tiene binario para esta arquitectura" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/${VERSION_AGE}/age-${VERSION_AGE}-linux-${arq}.tar.gz" \
+ && echo "${sha}  /tmp/age.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/age.tar.gz -C /tmp \
+ && install -m 0755 /tmp/age/age /tmp/age/age-keygen /usr/local/bin/ \
+ && rm -rf /tmp/age /tmp/age.tar.gz
+ENV AGE_PQC_REQUIRED=YES
+
+# Prisma y dotenv son dependencias de desarrollo: hace falta la instalación completa.
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY prisma.config.ts ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
+COPY prisma/migrations ./prisma/migrations
+COPY certificates ./certificates
+COPY scripts/respaldar.sh ./scripts/respaldar.sh
+
+USER node
+# Job:  npx prisma migrate deploy
+# Cron: bash scripts/respaldar.sh
+CMD ["node", "-e", "console.log('bodegasosur-ops no atiende peticiones: corre el job de migraciones y el cron de respaldos.')"]
