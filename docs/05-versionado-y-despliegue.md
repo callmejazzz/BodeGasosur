@@ -154,13 +154,15 @@ Mientras dure el desarrollo el sistema sigue siendo local ([01-arquitectura.md](
 | Dominio | **`bode.gasosurnet.com`**: un `CNAME` a `to.sevalla.app` en el DNS de Cloudflare de `gasosurnet.com`, sin proxy |
 | Base | Supabase Pro, **`us-east-1`** (Virginia del Norte) |
 | Conexión de la aplicación | **Directa** (`db.<proyecto>.supabase.co`), con el complemento IPv4. Supavisor en modo sesión (5432) solo como alternativa; nunca el modo transacción (6543) |
-| Conexión del dueño | **Directa**, desde una terminal |
+| Conexión del dueño | **Directa**, desde `bodegasosur-ops` (migraciones y respaldos) o desde una terminal |
+| Respaldos | **Backblaze B2**, US East: un `pg_dump` cifrado cada hora, desde `bodegasosur-ops` |
+| Monitoreo de los cron | **Healthchecks.io**, plan gratuito: avisa por correo si una corrida no llega |
 
 **La base va donde está la aplicación.** Abrir el tablero suma doce consultas (cinco de sus tarjetas y siete de los contadores de la barra lateral) y confirmar un movimiento encadena varias con candados puestos: dentro de Ashburn cada ida y vuelta cuesta 1–2 ms; contra Ohio, 10–15 ms, y los candados duran lo mismo de más.
 
 **Separadas, porque el libro contable no debe depender del hosting de la aplicación.** La
 aplicación se puede cambiar de proveedor sin tocar la base; los proyectos que lean `catalogo_gasosur` se conectan a la base y no a Sevalla; y la credencial del dueño nunca
-está en el contenedor.
+está en el contenedor de la aplicación.
 
 ### La zona horaria con un pooler
 
@@ -245,9 +247,10 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
 - **Variables.** Al construir: las `NEXT_PUBLIC_*`, que quedan incrustadas en el navegador.
   En ejecución: `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`,
   `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `URL_APLICACION` y, para la alerta diaria,
-  `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `CORREO_REMITENTE` y `CRON_SECRET`.
+  `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `CORREO_REMITENTE`, `CRON_SECRET` y
+  `LATIDO_ALERTA_URL`.
   `URL_APLICACION` es además el único origen cuyas sesiones de Clerk se aceptan; sin ella,
-  en producción, ninguna petición pasa de `src/proxy.ts`. **Nunca `DATABASE_URL_MIGRACIONES`:** en Sevalla las variables son de la aplicación, no del proceso, y cualquier proceso la vería.
+  en producción, ninguna petición pasa de `src/proxy.ts`. **Nunca `DATABASE_URL_MIGRACIONES`:** en Sevalla las variables son de la aplicación, no del proceso, y cualquier proceso la vería. Vive solo en `bodegasosur-ops`.
 - **Readiness y liveness en `/api/salud`**, que no consulta la base: si Supabase cae,
   reiniciar la aplicación en bucle no arregla nada. La readiness es lo que hace que un
   despliegue no corte el servicio.
@@ -273,6 +276,8 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
   `active_deadline_seconds` de 240. Sevalla reintenta una vez una corrida que sale con un
   código distinto de 0. La ruta que llama rechaza las corridas fuera de 8:00 a 12:00, así
   que un cron en UTC se nota en vez de pasar en silencio ([fase 9](contratos-otros/07-fase-9-acabado.md) §3.9).
+  Con el día sano manda un latido a Healthchecks (ver «`bodegasosur-ops`: migraciones y
+  respaldos»).
 - **Dominio propio sin proxy.** La aplicación responde solo en `bode.gasosurnet.com`; el
   dominio de `sevalla.app` está desactivado. El `CNAME` va en **DNS only** en Cloudflare:
   Sevalla ya pone su propio Cloudflare delante, con DDoS y firewall, y el proxy de la cuenta
@@ -285,6 +290,89 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
 - **Al publicar algo que cambie la alerta,** el cron se ejecuta a mano una vez antes de
   dejarlo programado, y el webhook se prueba con un evento de ejemplo desde el panel de
   Resend.
+
+### `bodegasosur-ops`: migraciones y respaldos
+
+Una segunda aplicación de Sevalla, del mismo repositorio y la rama `main`, construida con
+[`Dockerfile.ops`](../Dockerfile.ops). Es la única con la credencial del dueño; la
+aplicación nunca la ve.
+
+- **Build:** *Dockerfile path* `Dockerfile.ops`, con la raíz como contexto, y `auto_deploy`
+  apagado, como en la aplicación.
+- **Proceso web en 0 instancias y sin dominio.** No atiende peticiones.
+- **Variables:** `DATABASE_URL_MIGRACIONES`, con
+  `sslrootcert=/app/certificates/supabase-ca.crt`; `RESPALDO_S3_ENDPOINT`,
+  `RESPALDO_S3_REGION`, `RESPALDO_S3_ACCESS_KEY_ID`, `RESPALDO_S3_SECRET_ACCESS_KEY`,
+  `RESPALDO_BUCKET_HORA`, `RESPALDO_BUCKET_DIA`, `RESPALDO_BUCKET_MES`,
+  `RESPALDO_DESTINATARIO_AGE` y `LATIDO_RESPALDO_URL`. Ninguna se copia a la aplicación.
+- **Job *Before deployment*:** `npx prisma migrate deploy`. Si falla, ese despliegue se
+  detiene y nada más cambia. Corre en cada despliegue de ops, también en uno sin código
+  nuevo; sin migraciones pendientes no hace nada.
+- **Cron `respaldo-horario`:** `bash scripts/respaldar.sh`, horario `0 * * * *` en
+  `America/Mexico_City`, `concurrency_policy` Forbid, `active_deadline_seconds` de 600 y
+  tamaño H1.
+
+**Publicar es desplegar dos aplicaciones, en orden.** Primero `bodegasosur-ops`, cuyo job
+aplica las migraciones; si falla, la aplicación no se toca. Después la aplicación. Mientras
+tanto, las migraciones expansivas de §5 mantienen funcionando la versión anterior.
+
+**El respaldo** ([`respaldar.sh`](../scripts/respaldar.sh)) es un `pg_dump` 17 de `public`,
+`seguridad` y `catalogo_gasosur` en formato *custom*, cifrado al vuelo con la llave pública
+de age y subido a B2 por su API S3 con `curl`: la base nunca toca el disco sin cifrar, y la
+contraseña de la base va en `PGPASSWORD`, no en los argumentos de `pg_dump`. Cada
+copia va al bucket por hora; la de las 00:00 también al diario, y la del día 1, también al
+mensual. Avisa a Healthchecks al empezar y al terminar, con el código de salida: 1
+configuración, 2 respaldo o cifrado, 3 subida. `--todos` sube a los tres buckets, para
+probar la configuración; `--local <carpeta>` deja el archivo cifrado sin subir ni avisar.
+
+**Backblaze B2, en US East,** en una cuenta aparte de la de Cloudflare que administra el
+DNS de `gasosurnet.com`. Un bucket por plazo:
+
+| Bucket | Bloqueo (*Object Lock*) | Modo |
+|---|---|---|
+| Por hora | 2 días | *Governance* |
+| Diario | 30 días | *Governance*; *compliance* antes de los datos reales |
+| Mensual | 365 días | *Governance*; *compliance* antes de los datos reales |
+
+- **La llave de Sevalla solo escribe** (`writeFiles`): no lee, no lista ni borra. Puede
+  ocultar archivos, pero con el bloqueo la limpieza no borra nada antes de su plazo.
+- **En *governance*, quien controle la cuenta puede borrar**: crea una llave con
+  `bypassGovernance`. En *compliance* nadie puede, ni el dueño; y si el plazo quedó mal, la
+  única salida es cerrar la cuenta. Por eso se configura primero en *governance* y los
+  buckets diario y mensual pasan a *compliance* antes de cargar los datos reales de Gasosur.
+  El cambio aplica a lo que se sube después.
+- **Topes diarios de gasto** en *Límites y alertas*, para que una llave robada no genere
+  cobros.
+- **Llaves poscuánticas de age** (`npm run respaldo:llave`): la pública empieza con
+  `age1pq1` y la privada con `AGE-SECRET-KEY-PQ-1`. age 1.4 dejó de recomendar las de
+  X25519 (`age1…`) porque una computadora cuántica podría descifrar después lo que hoy se
+  guarda, y estos respaldos se guardan hasta un año. La imagen trae age 1.4 del release
+  oficial, verificado contra su SHA-256, con `AGE_PQC_REQUIRED=YES`: rechaza cifrar o
+  descifrar con cualquier otra llave.
+- **La llave privada de age** vive solo en el gestor de contraseñas. Sin ella ningún
+  respaldo se puede leer; con ella, cualquiera.
+
+**Healthchecks.io** avisa por correo cuando algo no corre, aunque el cron ni siquiera
+arranque. Sevalla solo muestra la corrida fallida en su panel.
+
+| Monitor | Lo llama | Configuración |
+|---|---|---|
+| Alerta diaria | `disparar-resumen.mjs`, solo con el día sano (`LATIDO_ALERTA_URL`, en la aplicación) | Cron `0 8 * * *` en `America/Mexico_City`, gracia de 4 h 15 min: avisa si no llega a las 12:15 |
+| Respaldo por hora | `respaldar.sh` (`LATIDO_RESPALDO_URL`, en ops) | Cada hora, gracia de 30 min |
+| Ensayo mensual | `ensayar-restauracion.sh` (`LATIDO_ENSAYO_URL`, en tu máquina) | Cada 31 días, gracia de 1 día: es el recordatorio |
+
+**El ensayo mensual** ([`ensayar-restauracion.sh`](../scripts/ensayar-restauracion.sh))
+corre en tu máquina, con Docker: `npm run respaldo:ensayar -- .env.respaldos`. Baja el
+respaldo más reciente del bucket por hora (o el de `dia` o `mes`), pide la llave privada,
+lo descifra con la imagen de ops y lo restaura en un PostgreSQL 17 sin red. Antes crea los
+roles que nombran los permisos (los de BodeGasosur y `anon`, `authenticated`, `service_role`
+y `supabase_admin`, que Supabase pone en `public`) y los dueños que trae el índice del
+respaldo, y omite `CREATE SCHEMA public` porque la base nueva ya lo tiene. Falla con un
+solo error de `pg_restore`, si el respaldo por hora tiene más de 3 horas o si no trae
+usuarios ni migraciones, y avisa
+si el repositorio tiene migraciones más nuevas que el respaldo. `.env.respaldos` lleva una
+llave de B2 que solo lee y lista, y nunca va a Sevalla. Con `--archivo <respaldo>` restaura
+un archivo local, sin B2 ni latido.
 
 ### Tamaño e instancias
 
@@ -340,10 +428,10 @@ distinto al arrancar lo pisaría.
 
 ### Migraciones y primer arranque
 
-**Las migraciones son parte del despliegue, no del build.** Se corren a
-mano desde una terminal, con `DATABASE_URL_MIGRACIONES` por la conexión directa:
-`npm run db:migrar-remota -- .env.supabase`, nunca `migrate dev`, que es interactivo y puede
-resetear. Corre `prisma migrate deploy` dentro de un contenedor Linux: en macOS, el motor de
+**Las migraciones son parte del despliegue, no del build.** Las aplica el job de
+`bodegasosur-ops`. Desde una terminal queda `npm run db:migrar-remota -- .env.supabase`, con
+`DATABASE_URL_MIGRACIONES` por la conexión directa; nunca `migrate dev`, que es interactivo y
+puede resetear. Ese script corre `prisma migrate deploy` dentro de un contenedor Linux: en macOS, el motor de
 migraciones de Prisma valida TLS con el sistema, que rechaza el certificado de Supabase
 (cinco años de vigencia, sin EKU `serverAuth`); OpenSSL lo verifica con el mismo CA. Los
 demás scripts usan `pg`, que ya va por OpenSSL. Por la misma razón, `prod:bootstrap` no puede
@@ -355,7 +443,7 @@ scripts correrían contra `localhost` sin avisar. Antes de usar `.env.supabase`,
 `DATABASE_URL`, `DATABASE_URL_MIGRACIONES` y las variables de Clerk. Van
 **antes** de promover la aplicación, y las migraciones expansivas de §5 garantizan que la
 versión anterior siga funcionando con el esquema nuevo. La credencial del dueño vive en el
-gestor de contraseñas, no en Sevalla.
+gestor de contraseñas y en `bodegasosur-ops`, nunca en la aplicación.
 
 **La primera vez, la base se levanta a mano con `npm run prod:bootstrap`** —desde una
 terminal, nunca desde el build ni el arranque—. Antes de `migrate deploy` valida el entorno
@@ -450,10 +538,11 @@ con lo que ve la aplicación, canal cifrado y certificado validado contra el CA;
 conexión directa, además, la base tiene que ver la sesión cifrada. A través de un pooler,
 `pg_stat_ssl` solo describe el tramo del pooler a PostgreSQL.
 
-**También antes de `v1.0.0`:** una segunda aplicación, `bodegasosur-ops`,
-con la credencial del dueño y nada más, que corra `migrate deploy` antes de cada despliegue
-y un `pg_dump` cifrado cada hora hacia un tercer proveedor, con un ensayo de restauración
-al mes. Sin PITR, el respaldo diario de Supabase puede perder un día de capturas.
+**También antes de `v1.0.0`:** `bodegasosur-ops` funcionando (ver «`bodegasosur-ops`:
+migraciones y respaldos»): un respaldo en cada bucket, un ensayo de restauración completo,
+los tres monitores de Healthchecks y los buckets diario y mensual en *compliance* antes de
+los datos reales. Sin PITR, el respaldo diario de Supabase puede perder un día de capturas,
+y se borra junto con el proyecto.
 
 ### La seguridad no se delega
 

@@ -17,7 +17,7 @@ a qué costo unitario, a qué área se destina y con qué observaciones.
 | Autenticación   | **Clerk**                                                                  | Identidad delegada: contraseñas, sesiones y bloqueo por intentos dejan de ser código nuestro (§3.6)      |
 | Autorización    | **PostgreSQL**, con tres roles y la bandera `puedeAutorizar`               | Los permisos se leen de la base en cada petición, así que revocar surte efecto de inmediato (§3.3, §3.6) |
 | Invariantes     | **En la base**, como `CHECK` y triggers                                    | La capa de servicios no es el único escritor y nunca lo será (§3.7)                                      |
-| Entorno         | **Local durante el desarrollo**; producción en **Sevalla** (app, `bode.gasosurnet.com`) + **Supabase** (base) | Ver [05](05-versionado-y-despliegue.md) §8; cierra el hallazgo **D1** de la [auditoría](cimientos-word/04-auditoria-arquitectura.docx) |
+| Entorno         | **Local durante el desarrollo**; producción en **Sevalla** (app, `bode.gasosurnet.com`, y `bodegasosur-ops` para migraciones y respaldos) + **Supabase** (base) + **Backblaze B2** (respaldos cifrados) | Ver [05](05-versionado-y-despliegue.md) §8; cierra el hallazgo **D1** de la [auditoría](cimientos-word/04-auditoria-arquitectura.docx) |
 | Identificadores | **UUIDv7** nativo como llave primaria                                      | El catálogo de estaciones es global; los ids no pueden chocar entre proyectos (§3.5)                     |
 | URLs            | Por **clave de negocio**, no por id                                        | `/estaciones/ES05588`, no un UUID que nadie puede dictar por teléfono                                    |
 | Cantidades      | **Unidades base enteras**, normalizadas desde `UNIDAD` o `CAJA`            | Existencia y PEPS nunca operan con cajas; el factor usado queda congelado en cada partida                 |
@@ -357,6 +357,9 @@ BodeGasosur/
 │  ├─ arranque-superadmin.ts      # El primer Superadmin, desde su identidad en Clerk
 │  ├─ llaves-clerk.ts              # Carga manual de llaves públicas de Clerk
 │  ├─ reenlazar-clerk.ts          # Reenlaza los usuarios al cambiar de instancia de Clerk
+│  ├─ disparar-resumen.mjs        # El cron de la alerta diaria y su latido a Healthchecks
+│  ├─ respaldar.sh                # El cron de bodegasosur-ops: pg_dump cifrado a B2 cada hora
+│  ├─ ensayar-restauracion.sh     # Ensayo mensual: restaura el último respaldo en PostgreSQL 17
 │  └─ bootstrap-produccion.ts     # Plan B: producción limpia, manual y con confirmación
 ├─ certificates/                  # El CA de Supabase, para sslmode=verify-full
 ├─ prisma.config.ts               # Prisma 7 lee aquí la URL de conexión
@@ -399,6 +402,7 @@ BodeGasosur/
 │     └─ salidas/                 # Formulario, lecturas, PEPS, servicio y pruebas
 ├─ docker-compose.yml             # PostgreSQL local
 ├─ Dockerfile                     # La imagen de producción (standalone, Node 24)
+├─ Dockerfile.ops                 # La de bodegasosur-ops: Prisma, pg_dump 17, age 1.4 y curl
 └─ .env.example
 ```
 
