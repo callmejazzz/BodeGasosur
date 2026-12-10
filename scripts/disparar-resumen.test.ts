@@ -78,6 +78,48 @@ describe("script del cron", () => {
     expect(lineas[0]).toContain("incidente AUTENTICACION, detenida por INCIDENTE");
   });
 
+  describe("latido a Healthchecks", () => {
+    const LATIDO = "/latido/0f3a9c1e-5b7d-4e2a-8c6f-1d2e3f4a5b6c";
+    const conLatido = (cuerpo: unknown, estadoLatido = 200) => (p: IncomingMessage, r: ServerResponse) =>
+      p.url === LATIDO ? r.writeHead(estadoLatido).end() : json(200, cuerpo)(p, r);
+
+    it("con el día sano avisa una vez después de la ruta, sin registrar la URL del latido", async () => {
+      atender = conLatido(resumen());
+      recibidas.length = 0;
+      const { codigo, lineas } = await correr({ LATIDO_ALERTA_URL: `${base}${LATIDO}` });
+      expect(codigo).toBe(SALIDA.completa);
+      expect(recibidas.map((r) => `${r.metodo} ${r.ruta}`)).toEqual(["POST /api/tareas/resumen-diario", `POST ${LATIDO}`]);
+      expect(recibidas[1].autorizacion).toBeUndefined();
+      expect(lineas).toHaveLength(1);
+      expect(lineas.join(" ")).not.toContain(LATIDO);
+    });
+
+    it("sin día sano, o con un incidente, no avisa", async () => {
+      for (const cambios of [{ diaSano: false, motivos: ["PENDIENTES"] }, { diaSano: false, motivos: ["INCIDENTE"], incidente: "CUOTA" }, { diaSano: false, ultimaDeLaVentana: true }]) {
+        atender = conLatido(resumen(cambios));
+        recibidas.length = 0;
+        await correr({ LATIDO_ALERTA_URL: `${base}${LATIDO}` });
+        expect(recibidas.map((r) => r.ruta), JSON.stringify(cambios)).toEqual(["/api/tareas/resumen-diario"]);
+      }
+    });
+
+    it("si el latido falla, el código no cambia y la línea no trae la URL", async () => {
+      atender = conLatido(resumen(), 500);
+      const fallido = await correr({ LATIDO_ALERTA_URL: `${base}${LATIDO}` });
+      expect(fallido.codigo).toBe(SALIDA.completa);
+      expect(fallido.lineas[1]).toBe("[resumen-diario] Healthchecks respondió 500 al latido");
+
+      const caido = await correr({ LATIDO_ALERTA_URL: "http://127.0.0.1:1/latido" });
+      expect(caido.codigo).toBe(SALIDA.completa);
+      expect(caido.lineas[1]).toMatch(/^\[resumen-diario\] no se pudo avisar a Healthchecks \(\w+\)$/);
+
+      recibidas.length = 0;
+      const inseguro = await correr({ LATIDO_ALERTA_URL: "http://hc-ping.prueba.test/latido" });
+      expect(inseguro.lineas[1]).toBe("[resumen-diario] LATIDO_ALERTA_URL no usa https: no se avisó a Healthchecks");
+      expect(recibidas).toHaveLength(1);
+    });
+  });
+
   it("si la ruta rechaza la corrida sale con 2 y registra el estado y el código", async () => {
     for (const [estado, cuerpo] of [[401, null], [409, { codigo: "FUERA_DE_VENTANA", hora: "02:00" }], [500, { codigo: "ERROR", corrida: CORRIDA }], [200, null]] as const) {
       atender = cuerpo === null ? (_p, r) => r.writeHead(estado).end() : json(estado, cuerpo);
