@@ -79,6 +79,7 @@ Título con el mismo formato y en español, igual que los commits. Cuerpo del PR
 
 ## Forma de trabajar
 
+- Respóndeme siempre en español, nunca en otro idioma: respuestas, resúmenes, preguntas y explicaciones
 - Si algo es ambiguo, pregunta antes de asumir
 - Explícame qué hace cada comando antes de ejecutar algo que modifique archivos, la BD o git
 - Al terminar una tarea: resume qué cambiaste y qué falta probar
