@@ -14,6 +14,7 @@
 #       npm run respaldo:ensayar -- --archivo <respaldo.dump.age>    (sin B2 ni latido)
 #
 # Salidas: 0 completo · 1 configuración · 2 descarga · 3 descifrado · 4 restauración · 5 verificación
+#          6 se detuvo antes de terminar
 set -euo pipefail
 
 entorno=""
@@ -41,9 +42,15 @@ temporal="$(mktemp -d)"
 chmod 700 "$temporal"
 contenedor="bodegasosur-ensayo-$$"
 latido=""
+completo=false
 
 terminar() {
   local codigo=$?
+  # El bash 3.2 de macOS sale con 0 tras una variable inexistente: sin llegar al final no es éxito
+  if [ "$codigo" -eq 0 ] && ! $completo; then
+    echo "✗ El ensayo se detuvo antes de terminar." >&2
+    codigo=6
+  fi
   docker rm -f "$contenedor" > /dev/null 2>&1 || true
   rm -rf "$temporal"
   if [ -n "$latido" ]; then
@@ -114,7 +121,7 @@ else
   s3 "$bucket?list-type=2&prefix=bodegasosur-" "$temporal/lista.xml" || fallar 2 "No se pudo listar $bucket."
   clave="$(grep -o '<Key>bodegasosur-[0-9TZ]*\.dump\.age</Key>' "$temporal/lista.xml" | sed 's/<[^>]*>//g' | sort | tail -n 1)" || true
   [ -n "$clave" ] || fallar 2 "$bucket no tiene respaldos."
-  echo "Descargando $clave de $bucket…"
+  echo "Descargando ${clave} de ${bucket}…"
   s3 "$bucket/$clave" "$temporal/respaldo.dump.age" || fallar 2 "No se pudo descargar $clave."
 fi
 
@@ -210,3 +217,4 @@ if [ "$ultima" != "$ultima_repo" ]; then
 fi
 
 echo "✓ Ensayo completo: $clave (edad $edad), $tablas tablas, $filas filas, $usuarios usuarios, última migración $ultima."
+completo=true

@@ -386,9 +386,10 @@ y `supabase_admin`, que Supabase pone en `public`) y los dueños que trae el ín
 respaldo, y omite `CREATE SCHEMA public` porque la base nueva ya lo tiene. Falla con un
 solo error de `pg_restore`, si el respaldo por hora tiene más de 3 horas o si no trae
 usuarios ni migraciones, y avisa
-si el repositorio tiene migraciones más nuevas que el respaldo. `.env.respaldos` lleva una
-llave de B2 que solo lee y lista, y nunca va a Sevalla. Con `--archivo <respaldo>` restaura
-un archivo local, sin B2 ni latido.
+si el repositorio tiene migraciones más nuevas que el respaldo. A Healthchecks le avisa con
+el código de salida, y si se detiene antes del final, cuenta como falla. `.env.respaldos`
+lleva una llave de B2 que solo lee y lista, y nunca va a Sevalla. Con `--archivo <respaldo>`
+restaura un archivo local, sin B2 ni latido.
 
 ### Tamaño e instancias
 
