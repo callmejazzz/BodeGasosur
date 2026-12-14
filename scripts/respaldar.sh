@@ -51,6 +51,11 @@ fallar() {
 
 # --- Configuración ---
 
+# El latido va primero: los errores de configuración también llegan a Healthchecks.
+if [[ "$modo" != local && "${LATIDO_RESPALDO_URL:-}" == https://* ]]; then
+  latido="${LATIDO_RESPALDO_URL%/}"
+fi
+
 falta=()
 for variable in DATABASE_URL_MIGRACIONES RESPALDO_DESTINATARIO_AGE; do
   [[ -n "${!variable:-}" ]] || falta+=("$variable")
@@ -67,7 +72,6 @@ fi
 
 if [[ "$modo" != local ]]; then
   [[ "$LATIDO_RESPALDO_URL" == https://* ]] || fallar 1 "LATIDO_RESPALDO_URL no usa https"
-  latido="${LATIDO_RESPALDO_URL%/}"
   [[ "$RESPALDO_S3_ENDPOINT" == https://* ]] || fallar 1 "RESPALDO_S3_ENDPOINT no usa https"
   for variable in RESPALDO_BUCKET_HORA RESPALDO_BUCKET_DIA RESPALDO_BUCKET_MES; do
     [[ "${!variable}" =~ ^[a-z0-9][a-z0-9-]{4,61}[a-z0-9]$ ]] || fallar 1 "$variable no es un nombre de bucket válido"
