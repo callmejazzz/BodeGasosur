@@ -29,7 +29,7 @@
     "respaldo:llave": "docker build -q -f Dockerfile.ops -t bodegasosur:ops . > /dev/null && docker run --rm --network none bodegasosur:ops age-keygen",
     "respaldo:ensayar": "bash scripts/ensayar-restauracion.sh",
     "respaldo:retencion": "bash scripts/configurar-retencion.sh",
-    "respaldo:llaves-b2": "bash scripts/crear-llaves-b2.sh",
+    "respaldo:llaves-b2": "bash scripts/llaves-b2.sh",
     "test": "vitest run",
     "correo:muestra": "tsx scripts/muestra-correo.tsx",
     "correo:estados": "tsx scripts/mostrar-estados-correo.ts",

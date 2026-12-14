@@ -361,7 +361,7 @@ BodeGasosur/
 │  ├─ respaldar.sh                # El cron de bodegasosur-ops: pg_dump cifrado a B2 cada hora
 │  ├─ ensayar-restauracion.sh     # Ensayo mensual: restaura el último respaldo en PostgreSQL 17
 │  ├─ configurar-retencion.sh     # Governance en los buckets de respaldos, con la llave maestra
-│  ├─ crear-llaves-b2.sh          # Llaves de B2 con permisos mínimos, con la llave maestra
+│  ├─ llaves-b2.sh                # Llaves de B2 con permisos mínimos: las crea, lista y borra
 │  ├─ b2-maestra.sh               # Lo común de los dos anteriores: pide la llave maestra
 │  └─ bootstrap-produccion.ts     # Plan B: producción limpia, manual y con confirmación
 ├─ certificates/                  # El CA de Supabase, para sslmode=verify-full

@@ -345,7 +345,8 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
   robada borraría los respaldos en *governance*. El script pide la llave maestra, limita
   cada llave a los tres buckets y a los archivos `bodegasosur-…`, comprueba los permisos que
   B2 le dio y la muestra una sola vez. Con `escritura` o `lectura` crea solo esa, para
-  rotarla.
+  rotarla. Son llaves de varios buckets, que la consola no muestra: `--listar` enseña las
+  de la cuenta y `--borrar <keyID>` borra una, con confirmación.
 - **En *governance*, quien controle la cuenta puede borrar**: crea una llave con
   `bypassGovernance`. En *compliance* nadie puede, ni el dueño; y si el plazo quedó mal, la
   única salida es cerrar la cuenta. Por eso se configura primero en *governance* y los
