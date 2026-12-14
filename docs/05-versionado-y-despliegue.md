@@ -332,8 +332,11 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
 |---|---|---|
 | Por hora | 2 días | *Governance* |
 | Diario | 30 días | *Governance*; *compliance* antes de los datos reales |
-| Mensual | 365 días | *Governance*; *compliance* antes de los datos reales |
+| Mensual | 90 días | *Governance*; *compliance* antes de los datos reales |
 
+- **Las reglas de ciclo de vida** ocultan cada archivo un día después de que vence su
+  bloqueo (a los 3, 31 y 91 días) y lo borran al día siguiente: el mensual guarda unos tres
+  meses.
 - **La llave de Sevalla solo escribe** (`writeFiles`): no lee, no lista ni borra. Puede
   ocultar archivos, pero con el bloqueo la limpieza no borra nada antes de su plazo.
 - **En *governance*, quien controle la cuenta puede borrar**: crea una llave con
@@ -341,12 +344,13 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
   única salida es cerrar la cuenta. Por eso se configura primero en *governance* y los
   buckets diario y mensual pasan a *compliance* antes de cargar los datos reales de Gasosur.
   El cambio aplica a lo que se sube después.
-- **Topes diarios de gasto** en *Límites y alertas*, para que una llave robada no genere
-  cobros.
+- **Topes diarios de gasto en $0** (*Caps & Alerts*): la cuenta no sale del nivel gratis,
+  10 GB guardados y, al día, 1 GB de descarga y 2,500 transacciones de clase B y de clase C.
+  Así una llave robada no genera cobros.
 - **Llaves poscuánticas de age** (`npm run respaldo:llave`): la pública empieza con
   `age1pq1` y la privada con `AGE-SECRET-KEY-PQ-1`. age 1.4 dejó de recomendar las de
-  X25519 (`age1…`) porque una computadora cuántica podría descifrar después lo que hoy se
-  guarda, y estos respaldos se guardan hasta un año. La imagen trae age 1.4 del release
+  X25519 (`age1…`) porque una computadora cuántica podría descifrar después una copia que
+  alguien guarde hoy, aunque B2 ya la haya borrado. La imagen trae age 1.4 del release
   oficial, verificado contra su SHA-256, con `AGE_PQC_REQUIRED=YES`: rechaza cifrar o
   descifrar con cualquier otra llave.
 - **La llave privada de age** vive solo en el gestor de contraseñas. Sin ella ningún
