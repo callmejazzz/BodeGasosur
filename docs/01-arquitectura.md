@@ -360,6 +360,8 @@ BodeGasosur/
 │  ├─ disparar-resumen.mjs        # El cron de la alerta diaria y su latido a Healthchecks
 │  ├─ respaldar.sh                # El cron de bodegasosur-ops: pg_dump cifrado a B2 cada hora
 │  ├─ ensayar-restauracion.sh     # Ensayo mensual: restaura el último respaldo en PostgreSQL 17
+│  ├─ configurar-retencion.sh     # Governance en los buckets de respaldos, con la llave maestra
+│  ├─ b2-maestra.sh               # Pide la llave maestra de B2 para el anterior
 │  └─ bootstrap-produccion.ts     # Plan B: producción limpia, manual y con confirmación
 ├─ certificates/                  # El CA de Supabase, para sslmode=verify-full
 ├─ prisma.config.ts               # Prisma 7 lee aquí la URL de conexión

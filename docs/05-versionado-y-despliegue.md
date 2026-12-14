@@ -344,6 +344,11 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
   única salida es cerrar la cuenta. Por eso se configura primero en *governance* y los
   buckets diario y mensual pasan a *compliance* antes de cargar los datos reales de Gasosur.
   El cambio aplica a lo que se sube después.
+- **La consola de B2 solo pone *compliance*.** El *governance* va por la API nativa:
+  `npm run respaldo:retencion -- .env.respaldos` (de ese archivo solo lee los
+  `RESPALDO_BUCKET_*`) pide la llave maestra, la única con `writeBucketRetentions`, enseña
+  la retención de cada bucket y pide confirmación; con `--ver` solo la enseña. El paso a
+  *compliance* se hace en la consola, en *Object Lock* de cada bucket.
 - **Topes diarios de gasto en $0** (*Caps & Alerts*): la cuenta no sale del nivel gratis,
   10 GB guardados y, al día, 1 GB de descarga y 2,500 transacciones de clase B y de clase C.
   Así una llave robada no genera cobros.
