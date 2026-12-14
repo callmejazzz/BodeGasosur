@@ -338,7 +338,14 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
   bloqueo (a los 3, 31 y 91 días) y lo borran al día siguiente: el mensual guarda unos tres
   meses.
 - **La llave de Sevalla solo escribe** (`writeFiles`): no lee, no lista ni borra. Puede
-  ocultar archivos, pero con el bloqueo la limpieza no borra nada antes de su plazo.
+  ocultar archivos, pero con el bloqueo la limpieza no borra nada antes de su plazo. La del
+  ensayo solo lista y descarga (`listFiles` y `readFiles`).
+- **Las llaves se crean con `npm run respaldo:llaves-b2 -- .env.respaldos`**, no en la
+  consola: su *Write Only* agrega `deleteFiles` y `bypassGovernance`, con los que una llave
+  robada borraría los respaldos en *governance*. El script pide la llave maestra, limita
+  cada llave a los tres buckets y a los archivos `bodegasosur-…`, comprueba los permisos que
+  B2 le dio y la muestra una sola vez. Con `escritura` o `lectura` crea solo esa, para
+  rotarla.
 - **En *governance*, quien controle la cuenta puede borrar**: crea una llave con
   `bypassGovernance`. En *compliance* nadie puede, ni el dueño; y si el plazo quedó mal, la
   única salida es cerrar la cuenta. Por eso se configura primero en *governance* y los
