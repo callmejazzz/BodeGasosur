@@ -335,8 +335,9 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
 | Mensual | 90 días | *Governance*; *compliance* antes de los datos reales |
 
 - **Las reglas de ciclo de vida** ocultan cada archivo un día después de que vence su
-  bloqueo (a los 3, 31 y 91 días) y lo borran al día siguiente: el mensual guarda unos tres
-  meses.
+  bloqueo (a los 3, 31 y 91 días) y lo borran al día siguiente. B2 las aplica una vez al
+  día, así que cada paso puede tardar hasta un día más: una copia vive de 4 a 6 días en el
+  bucket por hora, de 32 a 34 en el diario y de 92 a 94 en el mensual.
 - **La llave de Sevalla solo escribe** (`writeFiles`): no lee, no lista ni borra. Puede
   ocultar archivos, pero con el bloqueo la limpieza no borra nada antes de su plazo. La del
   ensayo solo lista y descarga (`listFiles` y `readFiles`).
