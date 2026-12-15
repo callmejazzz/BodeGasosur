@@ -265,6 +265,10 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
 - **S1, una instancia y sin autoescalado**, por las razones de «Tamaño e instancias».
 - **El webhook de Clerk** apunta a `https://<dominio>/api/webhooks/clerk`, con la instancia
   de producción de Clerk.
+- **Clerk en modo *Invite-only*** (`sign_up_mode: restricted`), en producción y en
+  desarrollo: solo se registra quien tiene una invitación vigente. Las invitaciones salen de
+  `/usuarios`, vencen a los 7 días y regresan a `https://<dominio>/sign-up`. El correo lo
+  manda Clerk con su plantilla *Invitation*, traducida al español en **Emails**.
 - **El webhook de Resend** apunta a `https://<dominio>/api/webhooks/resend` y está suscrito a
   `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`,
   `email.complained`, `email.failed` y `email.suppressed`. Su secreto de firma es
@@ -496,7 +500,8 @@ sin él, el script usa el `.env` local y revisa la base de desarrollo:
 1. `npm run db:llaves-clerk -- --emisor <Frontend API de la instancia nueva>`. Las llaves
    nuevas conviven con las anteriores, así que la aplicación sigue funcionando.
 2. En la instancia nueva, una cuenta por cada usuario activo, con el mismo correo. Su
-   configuración tiene que coincidir con la de la anterior, y conviene compararlas antes
+   configuración tiene que coincidir con la de la anterior, incluidos el modo
+   *Invite-only* y la plantilla *Invitation* traducida, y conviene compararlas antes
    de seguir: si *Organizations* está encendida con membresía obligatoria, Clerk pide crear
    una organización al iniciar sesión y nadie entra. Los proveedores sociales, en
    producción, piden credenciales propias.

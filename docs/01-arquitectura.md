@@ -196,9 +196,12 @@ romperla es una consulta ahorrada por petición:
 Tres consecuencias que se siguen:
 
 - **Existir en Clerk no es tener acceso.** Sin fila en `Usuario` no se entra, ni con una
-  sesión válida. El registro en Clerk es por invitación, y el alta la hace el Superadmin
-  **después**, desde la pantalla de usuarios: el enlace se hace sobre el `clerkUserId`,
-  que es inmutable, y no sobre el correo, que la gente cambia.
+  sesión válida. Clerk está en modo *Invite-only*: solo se registra quien recibe una
+  invitación, que el Superadmin manda desde la pantalla de usuarios y vence a los 7 días.
+  El alta la hace el Superadmin **después**, en la misma pantalla: el enlace se hace sobre
+  el `clerkUserId`, que es inmutable, y no sobre el correo, que la gente cambia. Por eso la
+  invitación no lleva el rol: Clerk no avisa cuando se acepta, y ligarla por correo
+  rompería esa regla.
 - **La cuenta de Clerk puede desaparecer; el libro no.** La bitácora apunta al UUID local,
   así que el sistema sigue diciendo quién autorizó cada salida años después de que esa
   persona salió de la empresa.
@@ -373,7 +376,7 @@ BodeGasosur/
 │  │  │  ├─ layout.tsx            # Barra lateral + área de contenido
 │  │  │  ├─ page.tsx              # Tablero
 │  │  │  ├─ catalogos/            # Índice, listado, alta y edición genérica
-│  │  │  ├─ usuarios/             # Administración de acceso
+│  │  │  ├─ usuarios/             # Administración de acceso e invitaciones
 │  │  │  ├─ entradas/             # Listado, captura, detalle y Server Actions
 │  │  │  ├─ salidas/              # Lista, pendientes, captura, detalle y seis Server Actions
 │  │  │  ├─ traspasos/            # Lista, captura, detalle y cuatro Server Actions

@@ -1,11 +1,20 @@
 "use server";
 
+import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { accionProtegida, comprobarPermiso, mensajeDeNegativa } from "@/lib/db";
 import { FALLO_DEL_SERVIDOR } from "@/lib/mensajes";
-import { obtenerIdentidad } from "@/lib/usuarios/clerk";
-import type { EstadoAcceso } from "@/lib/usuarios/formulario";
+import { origenesAutorizados } from "@/lib/origenes-autorizados";
+import {
+  correoTieneCuenta,
+  correoTieneInvitacion,
+  crearInvitacion,
+  obtenerIdentidad,
+  revocarInvitacion,
+  VIGENCIA_INVITACION_DIAS,
+} from "@/lib/usuarios/clerk";
+import type { EstadoAcceso, EstadoInvitacion } from "@/lib/usuarios/formulario";
 import {
   bloquearSuperadmins,
   buscarPorClerkId,
@@ -135,4 +144,94 @@ export async function guardarAcceso(
 
   revalidatePath("/usuarios");
   return { mensaje: "Acceso guardado.", tono: "exito" };
+}
+
+// ───────────────────────────── Invitaciones ─────────────────────────────
+
+const esquemaInvitacion = z.object({ correo: z.string().trim().toLowerCase().pipe(z.email()) });
+const esquemaRevocacion = z.object({ invitacionId: z.string().regex(/^inv_[A-Za-z0-9]+$/) });
+
+const limiteDeClerk = (error: unknown) => isClerkAPIResponseError(error) && error.status === 429;
+/** Clerk rechazó el pedido; no es una falla de su servicio ni de la red. */
+const rechazoDeClerk = (error: unknown) => isClerkAPIResponseError(error) && error.status >= 400 && error.status < 500;
+
+/** El enlace de la invitación regresa al registro de esta aplicación. */
+function rutaDeRegistro(): string | undefined {
+  const [origen] = origenesAutorizados();
+  return origen ? `${origen}/sign-up` : undefined;
+}
+
+export async function invitar(_estadoPrevio: EstadoInvitacion, formData: FormData): Promise<EstadoInvitacion> {
+  try {
+    await comprobarPermiso("usuarios:administrar");
+  } catch (error) {
+    const r = negativa(error);
+    if (r) return r;
+    throw error;
+  }
+
+  const capturado = String(formData.get("correo") ?? "");
+  const resultado = esquemaInvitacion.safeParse({ correo: capturado });
+  if (!resultado.success) {
+    return { mensaje: "Escribe un correo válido.", tono: "error", correo: capturado };
+  }
+  const { correo } = resultado.data;
+
+  // Fuera de toda transacción: son peticiones HTTP a Clerk.
+  try {
+    if (await correoTieneCuenta(correo)) {
+      return {
+        mensaje: "Ese correo ya tiene cuenta en Clerk y no necesita invitación. Si le falta el acceso, concédeselo en «Sin acceso».",
+        tono: "error",
+        correo,
+      };
+    }
+    if (await correoTieneInvitacion(correo)) {
+      return { mensaje: "Ese correo ya tiene una invitación pendiente. Revócala si quieres mandar otra.", tono: "error", correo };
+    }
+    await crearInvitacion(correo, rutaDeRegistro());
+  } catch (error) {
+    console.error("Fallo al invitar:", error);
+    if (limiteDeClerk(error)) {
+      return { mensaje: "Clerk admite 100 invitaciones por hora. Inténtalo más tarde.", tono: "error", correo };
+    }
+    if (rechazoDeClerk(error)) {
+      return { mensaje: "Clerk rechazó la invitación para ese correo.", tono: "error", correo };
+    }
+    return { mensaje: FALLO_DEL_SERVIDOR, tono: "error", correo };
+  }
+
+  revalidatePath("/usuarios");
+  return { mensaje: `Invitación enviada a ${correo}. Vence en ${VIGENCIA_INVITACION_DIAS} días.`, tono: "exito" };
+}
+
+export async function revocar(_estadoPrevio: EstadoAcceso, formData: FormData): Promise<EstadoAcceso> {
+  try {
+    await comprobarPermiso("usuarios:administrar");
+  } catch (error) {
+    const r = negativa(error);
+    if (r) return r;
+    throw error;
+  }
+
+  const resultado = esquemaRevocacion.safeParse({ invitacionId: formData.get("invitacionId") });
+  if (!resultado.success) {
+    return { mensaje: "No se reconoce esa invitación.", tono: "error" };
+  }
+
+  try {
+    await revocarInvitacion(resultado.data.invitacionId);
+  } catch (error) {
+    console.error("Fallo al revocar la invitación:", error);
+    if (limiteDeClerk(error)) {
+      return { mensaje: "Clerk está limitando las peticiones. Inténtalo en un momento.", tono: "error" };
+    }
+    if (rechazoDeClerk(error)) {
+      return { mensaje: "Esa invitación ya no está pendiente: se aceptó, venció o ya se había revocado.", tono: "error" };
+    }
+    return { mensaje: FALLO_DEL_SERVIDOR, tono: "error" };
+  }
+
+  revalidatePath("/usuarios");
+  return { mensaje: "Invitación revocada.", tono: "exito" };
 }

@@ -47,7 +47,7 @@ export function FilaAcceso({
       <div className="min-w-0">
         <p className="truncate text-sm font-medium text-foreground">
           {correo ?? <span className="text-muted">sin correo en Clerk</span>}
-          {esTuCuenta && <span className="ml-2 text-xs text-muted">— tu cuenta</span>}
+          {esTuCuenta && <span className="ml-2 text-s text-muted">(tu cuenta)</span>}
         </p>
         {nombre && <p className="truncate text-xs text-muted">{nombre}</p>}
         {estado.mensaje && (

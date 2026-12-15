@@ -1,19 +1,22 @@
 import { FilaAcceso } from "@/components/usuarios/fila-acceso";
+import { FilaInvitacion } from "@/components/usuarios/fila-invitacion";
+import { FormularioInvitacion } from "@/components/usuarios/formulario-invitacion";
 import { DescargarExcel } from "@/components/ui/descargar-excel";
 import { Paginacion } from "@/components/ui/paginacion";
 import { Card, CardHeader, EncabezadoPagina, EstadoVacio } from "@/components/ui/superficies";
 import { consultar, sesionActual, SinPermiso } from "@/lib/db";
+import { formatearInstante } from "@/lib/fechas";
 import { acotarPagina, leerPagina, paginar, parametrosDePaginas } from "@/lib/paginacion";
-import { listarIdentidades } from "@/lib/usuarios/clerk";
+import { listarIdentidades, listarInvitacionesPendientes, VIGENCIA_INVITACION_DIAS } from "@/lib/usuarios/clerk";
 import { listarUsuarios, type UsuarioAdministrable } from "@/lib/usuarios/repo";
-import { guardarAcceso } from "./actions";
+import { guardarAcceso, invitar, revocar } from "./actions";
 
 // Quién tiene acceso cambia por fuera de esta pantalla —webhooks, otro
-// Superadmin— así que no se cachea.
+// Superadmin— así que no se cachea
 export const dynamic = "force-dynamic";
 
 export default async function PaginaUsuarios({ searchParams }: PageProps<"/usuarios">) {
-  // Cada lista pagina por su cuenta: ?conAcceso=2&sinAcceso=3
+  // Cada lista pagina por su cuenta: ?conAcceso=2&sinAcceso=3&invitaciones=1
   const params = await searchParams;
 
   // 1. Autorizar y leer PostgreSQL. Si el rol no administra usuarios, esto
@@ -40,9 +43,17 @@ export default async function PaginaUsuarios({ searchParams }: PageProps<"/usuar
   //    retener una conexión de PostgreSQL esperando a la red. El total llega
   //    con la respuesta: una página que ya no existe se pide otra vez, la última.
   const pedida = leerPagina(params.sinAcceso);
-  let clerk = await listarIdentidades(pedida);
+  const pedidaInvitaciones = leerPagina(params.invitaciones);
+  let [clerk, pendientes] = await Promise.all([
+    listarIdentidades(pedida),
+    listarInvitacionesPendientes(pedidaInvitaciones),
+  ]);
   const paginaClerk = acotarPagina(pedida, clerk.total);
   if (paginaClerk.actual !== pedida) clerk = await listarIdentidades(paginaClerk.actual);
+  const paginaInvitaciones = acotarPagina(pedidaInvitaciones, pendientes.total);
+  if (paginaInvitaciones.actual !== pedidaInvitaciones) {
+    pendientes = await listarInvitacionesPendientes(paginaInvitaciones.actual);
+  }
   const { identidades } = clerk;
 
   const sesion = await sesionActual();
@@ -52,20 +63,20 @@ export default async function PaginaUsuarios({ searchParams }: PageProps<"/usuar
   const sinAcceso = identidades.filter((i) => !conAcceso.has(i.clerkUserId));
   const accesos = paginar(usuarios, leerPagina(params.conAcceso));
   // Los enlaces de una lista conservan la página de la otra.
-  const paginas = parametrosDePaginas({ conAcceso: accesos.pagina, sinAcceso: paginaClerk });
+  const paginas = parametrosDePaginas({ conAcceso: accesos.pagina, sinAcceso: paginaClerk, invitaciones: paginaInvitaciones });
 
   return (
     <>
       <EncabezadoPagina
         titulo="Usuarios"
-        descripcion="Clerk dice quién eres; esta pantalla dice qué puedes hacer. La facultad de autorizar es una bandera del usuario, independiente del rol: un Jefe puede tenerla y alguien de Compras puede no tenerla."
+        descripcion="Registro de usuarios y envío de invitaciones"
         acciones={<DescargarExcel href="/exportar/usuarios" />}
       />
 
       <Card className="mb-6">
         <CardHeader
           titulo="Con acceso"
-          descripcion="Los cambios surten efecto en la siguiente petición: el rol y la bandera se leen de la base en cada una."
+          descripcion="Usuarios con acceso al sistema"
         />
         {usuarios.length === 0 ? (
           <EstadoVacio titulo="Todavía nadie tiene acceso" descripcion="Concede el acceso a una identidad de la lista de abajo." />
@@ -91,7 +102,7 @@ export default async function PaginaUsuarios({ searchParams }: PageProps<"/usuar
       <Card>
         <CardHeader
           titulo="Sin acceso"
-          descripcion="Usuarios registrados en Clerk, sin acceso al sistema."
+          descripcion="Usuarios esperando el acceso al sistema"
         />
         {sinAcceso.length === 0 ? (
           <EstadoVacio
@@ -112,6 +123,22 @@ export default async function PaginaUsuarios({ searchParams }: PageProps<"/usuar
         )}
 
         <Paginacion pagina={paginaClerk} ruta="/usuarios" parametros={paginas} parametro="sinAcceso" sustantivo="identidades en Clerk" />
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          titulo="Invitaciones"
+          descripcion={`Las invitaciones vencen a los ${VIGENCIA_INVITACION_DIAS} días`}
+        />
+        <FormularioInvitacion accion={invitar} />
+        {pendientes.invitaciones.length === 0 ? (
+          <EstadoVacio titulo="No hay invitaciones pendientes" />
+        ) : (
+          pendientes.invitaciones.map((i) => (
+            <FilaInvitacion key={i.id} id={i.id} correo={i.correo} enviada={formatearInstante(i.enviadaEn)} accion={revocar} />
+          ))
+        )}
+        <Paginacion pagina={paginaInvitaciones} ruta="/usuarios" parametros={paginas} parametro="invitaciones" sustantivo="invitaciones pendientes" />
       </Card>
     </>
   );
