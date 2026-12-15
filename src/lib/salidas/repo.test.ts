@@ -7,6 +7,7 @@
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { POR_PAGINA } from "@/lib/paginacion";
 import { crearCliente } from "../../../prisma/comun";
 import { URL_PRUEBAS } from "../../../pruebas/base-de-pruebas";
 import { articuloNuevo } from "../../../pruebas/semilla-entradas";
@@ -72,10 +73,10 @@ beforeAll(async () => {
 afterAll(() => prisma.$disconnect());
 
 describe("listarSalidas", () => {
-  it("recorre 251 salidas en páginas de 100 sin omitir ni repetir filas, aun con fechas iguales y entre grupos", async () => {
+  it("recorre 25 salidas en páginas de 10 sin omitir ni repetir filas, aun con fechas iguales y entre grupos", async () => {
     const marca = `Paginación ${randomUUID().slice(0, 8)}`;
     const persona = await prisma.persona.create({ data: { nombre: marca } });
-    const ids = Array.from({ length: 251 }, () => randomUUID());
+    const ids = Array.from({ length: 25 }, () => randomUUID());
     await enTx(e.usuarios.COMPRAS.id, async (tx) => {
       await tx.movimiento.createMany({ data: ids.map((id, i) => ({
         id,
@@ -98,22 +99,22 @@ describe("listarSalidas", () => {
         cantidadCapturada: 1,
         factorConversion: 1,
       })) });
-      // Las últimas 121 se cancelan: la segunda página empieza en curso y termina en canceladas.
+      // Las últimas 12 se cancelan: la segunda página empieza en curso y termina en canceladas.
       await tx.movimiento.updateMany({
-        where: { id: { in: ids.slice(130) } },
+        where: { id: { in: ids.slice(13) } },
         data: { estatus: "CANCELADO", motivoCancelacion: "Ya no se necesita", canceladoPorId: e.usuarios.COMPRAS.id, canceladoEn: new Date() },
       });
     });
 
     const pagina = (n: number) => prisma.$transaction((tx) => listarSalidas(tx, { estatus: "todas", busqueda: marca }, n));
     const paginas = [await pagina(1), await pagina(2), await pagina(3)];
-    expect(paginas.map((p) => p.filas.length)).toEqual([100, 100, 51]);
-    expect(paginas.map((p) => p.pagina)).toEqual([1, 2, 3].map((actual) => ({ actual, ultima: 3, total: 251 })));
+    expect(paginas.map((p) => p.filas.length)).toEqual([10, 10, 5]);
+    expect(paginas.map((p) => p.pagina)).toEqual([1, 2, 3].map((actual) => ({ actual, ultima: 3, total: 25 })));
     const enOrden = (grupo: string[], desde: number) =>
       grupo.map((id, i) => ({ id, instante: Math.floor((desde + i) / 2) })).sort((a, b) => b.instante - a.instante || b.id.localeCompare(a.id)).map((s) => s.id);
-    const esperados = [...enOrden(ids.slice(0, 130), 0), ...enOrden(ids.slice(130), 130)];
+    const esperados = [...enOrden(ids.slice(0, 13), 0), ...enOrden(ids.slice(13), 13)];
     expect(paginas.flatMap((p) => p.filas.map((s) => s.id))).toEqual(esperados);
-    expect(paginas[1].filas.map((s) => s.estatus)).toEqual([...Array(30).fill("SOLICITADA"), ...Array(70).fill("CANCELADO")]);
+    expect(paginas[1].filas.map((s) => s.estatus)).toEqual([...Array(3).fill("SOLICITADA"), ...Array(7).fill("CANCELADO")]);
 
     // Una página que ya no existe muestra la última.
     await expect(pagina(40)).resolves.toEqual(paginas[2]);
@@ -126,7 +127,7 @@ describe("listarSalidas", () => {
     await expect(ids("AUTORIZADA")).resolves.toContain(autorizada);
     await expect(ids("RETIRADA")).resolves.toContain(retirada);
     await expect(ids("RECIBIDA")).resolves.toContain(recibida);
-    // Acotado al solicitante de este entorno: las 251 en curso de la paginación irían primero.
+    // Acotado al solicitante de este entorno: las salidas en curso de la paginación irían primero.
     const persona = await prisma.persona.findUniqueOrThrow({ where: { id: e.personaId } });
     await expect(lista({ estatus: "todas", busqueda: persona.nombre }).then((f) => f.map((x) => x.id))).resolves.toEqual(
       expect.arrayContaining([solicitada, autorizada, retirada, recibida]),
@@ -241,13 +242,13 @@ describe("bandeja", () => {
     const nuestras = { SOLICITADA: solicitada, AUTORIZADA: autorizada, RETIRADA: retirada } as Record<string, string>;
     for (const { estatus, filas, pagina: { total } } of b) {
       expect(total, estatus).toBe(await prisma.movimiento.count({ where: { tipo: "SALIDA", estatus } }));
-      expect(filas.length, estatus).toBe(Math.min(total, 100));
+      expect(filas.length, estatus).toBe(Math.min(total, POR_PAGINA));
       expect(filas.every((f) => f.estatus === estatus), estatus).toBe(true);
       // Cada cola se ordena por el instante en que empezó a esperar, no por la captura.
       const inicio = { SOLICITADA: "createdAt", AUTORIZADA: "autorizadoEn", RETIRADA: "entregadoEn" } as const;
       const fechas = filas.map((f) => f[inicio[estatus as keyof typeof inicio]]!.getTime());
       expect(fechas, estatus).toEqual([...fechas].sort((x, y) => x - y));
-      if (total <= 100) expect(filas.map((f) => f.id), estatus).toContain(nuestras[estatus]);
+      if (total <= POR_PAGINA) expect(filas.map((f) => f.id), estatus).toContain(nuestras[estatus]);
     }
     expect(b.flatMap((s) => s.filas.map((f) => f.id))).not.toContain(recibida);
   });
