@@ -12,6 +12,7 @@
 import "dotenv/config";
 import { Client } from "pg";
 import { stdin, stdout } from "node:process";
+import { describirBase } from "../prisma/comun";
 
 /** Lee una línea sin eco: el token es una credencial vigente durante un minuto. */
 function leerOculto(pregunta: string): Promise<string> {
@@ -52,6 +53,8 @@ function leerOculto(pregunta: string): Promise<string> {
 async function main() {
   const urlDueno = process.env.DATABASE_URL_MIGRACIONES;
   if (!urlDueno) throw new Error("Falta DATABASE_URL_MIGRACIONES.");
+  const { base, servidor } = describirBase(urlDueno);
+  console.log(`Probando contra la base ${base} (${servidor}).`);
   const token = await leerOculto("Pega el token (no se mostrará) y presiona Enter: ");
   if (!token) throw new Error("No se recibió ningún token.");
 

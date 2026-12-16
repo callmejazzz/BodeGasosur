@@ -113,6 +113,7 @@ El [contrato de la fase 6](docs/contratos-otros/04-fase-6-salidas.md) documenta 
 | [Empresas y estaciones](docs/03-estaciones.md) | Catálogo global del grupo: 21 empresas, 32 estaciones |
 | [Inventario actual](docs/04-datos-actuales.md) | Análisis del Excel vigente y plan de migración |
 | [Versionado y despliegue](docs/05-versionado-y-despliegue.md) | Política de versiones y ramas |
+| [Soporte de Sevalla](docs/06-soporte-sevalla.md) | SLA, mantenimiento, IP de salida y demás respuestas de soporte |
 | [Auditoría de arquitectura](docs/cimientos-word/04-auditoria-arquitectura.docx) | Revisión de las bases, con lo que se resolvió y lo que sigue abierto |
 | [Plan B para producción](docs/contratos-otros/01-plan-b-produccion.md) | Producción arranca sin inventario; los dos perfiles de base |
 | [Contrato de la Fase 5](docs/contratos-otros/02-fase-5-entradas.md) | Funcionamiento, decisiones, seguridad, pruebas y orden de implementación de entradas |

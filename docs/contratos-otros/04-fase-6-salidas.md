@@ -157,7 +157,7 @@ Clerk mediante `seguridad.fijar_actor()`; la bitácora obtiene de esa liga al ac
 `puedeAutorizar` bajo `FOR SHARE` para cubrir también SQL directo. La lista, la bandeja de
 pendientes, la captura y el detalle usan estas acciones y lecturas. La bandeja ordena
 cada sección por el instante en que comenzó a esperar; la lista usó un cursor al cerrar
-la Fase 6 y desde `v0.7.1` muestra páginas de 100 con filtros conservados.
+la Fase 6 y desde `v0.7.1` pagina con filtros conservados, de 10 en 10.
 
 ## 7. Pruebas de aceptación
 
@@ -180,7 +180,7 @@ la Fase 6 y desde `v0.7.1` muestra páginas de 100 con filtros conservados.
    descuento. `RECIBIDA` es terminal incluso para escrituras SQL directas.
 10. Las Server Actions directas rechazan falta de sesión, usuario inactivo, rol sin permiso, y autorizador sin bandera, aun si conoce la URL o el identificador.
 11. Una escritura SQL directa no puede retirar sin autorización ni cambiar partidas de una solicitud autorizada; la bitácora conserva cada transición permitida.
-12. La lista permite llegar a todas las salidas mediante páginas de 100 sin repetir ni omitir
+12. La lista permite llegar a todas las salidas mediante páginas de 10 sin repetir ni omitir
     filas, incluso con fechas de captura iguales. La bandeja ordena autorización, retiro
     y recepción por el instante en que comenzó cada espera, no por la captura inicial.
 

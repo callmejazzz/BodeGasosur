@@ -10,24 +10,24 @@ describe("paginación", () => {
     }
   });
 
-  it("100 por página: el registro 101 abre la segunda", () => {
-    expect(acotarPagina(1, 100)).toEqual({ actual: 1, ultima: 1, total: 100 });
-    expect(acotarPagina(2, 101)).toEqual({ actual: 2, ultima: 2, total: 101 });
-    expect(rangoDe(acotarPagina(2, 101))).toEqual({ desde: 101, hasta: 101 });
-    expect(rangoDe(acotarPagina(1, 250))).toEqual({ desde: 1, hasta: 100 });
-    expect(rangoDe(acotarPagina(3, 250))).toEqual({ desde: 201, hasta: 250 });
+  it("10 por página: el registro 11 abre la segunda", () => {
+    expect(acotarPagina(1, 10)).toEqual({ actual: 1, ultima: 1, total: 10 });
+    expect(acotarPagina(2, 11)).toEqual({ actual: 2, ultima: 2, total: 11 });
+    expect(rangoDe(acotarPagina(2, 11))).toEqual({ desde: 11, hasta: 11 });
+    expect(rangoDe(acotarPagina(1, 25))).toEqual({ desde: 1, hasta: 10 });
+    expect(rangoDe(acotarPagina(3, 25))).toEqual({ desde: 21, hasta: 25 });
   });
 
   it("pasada la última se queda en la última; sin registros, una página vacía", () => {
-    expect(acotarPagina(9, 250)).toEqual({ actual: 3, ultima: 3, total: 250 });
+    expect(acotarPagina(9, 25)).toEqual({ actual: 3, ultima: 3, total: 25 });
     expect(acotarPagina(4, 0)).toEqual({ actual: 1, ultima: 1, total: 0 });
     expect(rangoDe(acotarPagina(1, 0))).toEqual({ desde: 0, hasta: 0 });
   });
 
   it("parte un arreglo ya leído", () => {
-    const filas = Array.from({ length: 205 }, (_, i) => i + 1);
-    expect(paginar(filas, 3)).toEqual({ filas: [201, 202, 203, 204, 205], pagina: { actual: 3, ultima: 3, total: 205 } });
-    expect(paginar(filas, 2).filas).toHaveLength(100);
+    const filas = Array.from({ length: 25 }, (_, i) => i + 1);
+    expect(paginar(filas, 3)).toEqual({ filas: [21, 22, 23, 24, 25], pagina: { actual: 3, ultima: 3, total: 25 } });
+    expect(paginar(filas, 2).filas).toHaveLength(10);
   });
 
   it("el enlace conserva los filtros y omite la primera página", () => {
@@ -47,8 +47,8 @@ describe("paginación", () => {
     expect(enlaceDePagina("/salidas/x", paginas, 1, "partidas")).toBe("/salidas/x");
   });
 
-  it("en una lista que se edita, la fila 101 está en la segunda página, y ahí se señalan sus errores", () => {
-    expect([0, 99, 100, 199, 200].map(paginaDeFila)).toEqual([1, 1, 2, 2, 3]);
-    expect(paginasConError({ "partidas.3.articuloId": "x", "partidas.150.cantidadCapturada": "y", "encabezado.bodegaId": "z", partidas: "w" })).toEqual([1, 2]);
+  it("en una lista que se edita, la fila 11 está en la segunda página, y ahí se señalan sus errores", () => {
+    expect([0, 9, 10, 19, 20].map(paginaDeFila)).toEqual([1, 1, 2, 2, 3]);
+    expect(paginasConError({ "partidas.3.articuloId": "x", "partidas.15.cantidadCapturada": "y", "encabezado.bodegaId": "z", partidas: "w" })).toEqual([1, 2]);
   });
 });

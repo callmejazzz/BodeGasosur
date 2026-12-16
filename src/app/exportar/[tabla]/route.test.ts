@@ -162,7 +162,15 @@ describe("lo mismo que la pantalla", () => {
     expect(encabezado).toEqual(["Folio", "Fecha", "Proveedor", "Referencia", "Bodega", "Partidas", "Total", "Moneda", "Estatus"]);
 
     const filtros = leerFiltros(params);
-    const pantalla = await prisma.$transaction(async (db) => [...(await listarEntradas(db, filtros, 1)).filas, ...(await listarEntradas(db, filtros, 2)).filas]);
+    const pantalla = await prisma.$transaction(async (db) => {
+      const leidas: Awaited<ReturnType<typeof listarEntradas>>["filas"] = [];
+      for (let n = 1, ultima = 1; n <= ultima; n++) {
+        const { filas, pagina } = await listarEntradas(db, filtros, n);
+        leidas.push(...filas);
+        ultima = pagina.ultima;
+      }
+      return leidas;
+    });
     expect(pantalla).toHaveLength(120);
     expect(filas.map((f) => f[0])).toEqual(pantalla.map((p) => p.folio));
     // Fecha de Excel, número y texto donde van.

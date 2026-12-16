@@ -4,19 +4,40 @@ import { pathToFileURL } from "node:url";
 
 export const SALIDA = { completa: 0, configuracion: 1, rechazo: 2, red: 3, diaNoSano: 4, incidente: 5 };
 export const PLAZO_MS = 150_000;
+export const PLAZO_LATIDO_MS = 10_000;
 
 const LOCALES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-function destino(entorno) {
-  if (!entorno.URL_APLICACION || !entorno.CRON_SECRET) return null;
+function urlSegura(texto, base, entorno) {
   let url;
   try {
-    url = new URL("/api/tareas/resumen-diario", entorno.URL_APLICACION);
+    url = new URL(texto, base);
   } catch {
     return null;
   }
   const local = entorno.NODE_ENV !== "production" && url.protocol === "http:" && LOCALES.has(url.hostname);
   return url.protocol === "https:" || local ? url : null;
+}
+
+function destino(entorno) {
+  if (!entorno.URL_APLICACION || !entorno.CRON_SECRET) return null;
+  return urlSegura("/api/tareas/resumen-diario", entorno.URL_APLICACION, entorno);
+}
+
+// Healthchecks avisa si ningún latido llega entre 8:00 y 12:15; su URL tampoco se registra
+async function latir(entorno, hacerFetch, registrar) {
+  if (!entorno.LATIDO_ALERTA_URL) return;
+  const url = urlSegura(entorno.LATIDO_ALERTA_URL, undefined, entorno);
+  if (!url) {
+    registrar("[resumen-diario] LATIDO_ALERTA_URL no usa https: no se avisó a Healthchecks");
+    return;
+  }
+  try {
+    const respuesta = await hacerFetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(PLAZO_LATIDO_MS) });
+    if (!respuesta.ok) registrar(`[resumen-diario] Healthchecks respondió ${respuesta.status} al latido`);
+  } catch (error) {
+    registrar(`[resumen-diario] no se pudo avisar a Healthchecks (${error?.name ?? "error"})`);
+  }
 }
 
 const resumen = (c) =>
@@ -26,7 +47,7 @@ const resumen = (c) =>
   (c.detenidaPor ? `, detenida por ${c.detenidaPor}` : "");
 
 /**
- * Devuelve el código de salida. Nunca registra el secreto, los encabezados ni la URL
+ * Devuelve el código de salida. Nunca registra el secreto, los encabezados ni las URL
  * @param {{ entorno?: Record<string, string | undefined>, plazoMs?: number, registrar?: (linea: string) => void, hacerFetch?: typeof fetch }} [opciones]
  * @returns {Promise<number>}
  */
@@ -65,6 +86,7 @@ export async function disparar({ entorno = process.env, plazoMs = PLAZO_MS, regi
   registrar(`[resumen-diario] ${resumen(cuerpo)} en ${segundos()} s`);
   // Un incidente (llave, remitente, cuota) necesita a alguien: la corrida queda fallida en Sevalla
   if (cuerpo.incidente) return SALIDA.incidente;
+  if (cuerpo.diaSano) await latir(entorno, hacerFetch, registrar);
   return !cuerpo.diaSano && cuerpo.ultimaDeLaVentana ? SALIDA.diaNoSano : SALIDA.completa;
 }
 

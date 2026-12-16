@@ -12,7 +12,7 @@ const VACIA: Pagina = acotarPagina(1, 0);
 /*
   Un selector que se abre como cualquier otro y que además se busca
   tecleando. Las opciones no se precargan: `cargar` trae del servidor una
-  página de hasta 100 con lo tecleado, y el pie pasa a la siguiente.
+  página con lo tecleado, y el pie pasa a la siguiente.
 */
 export function SelectorBuscable<O extends { id: string }>({
   valor,
