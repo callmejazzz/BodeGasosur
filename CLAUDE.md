@@ -15,8 +15,10 @@
 
 ## Git branches
 
-- NUNCA hagas commit ni push directo a `main`
-- Única excepción: un hotfix para producción, y puedes proponerlo en caso de ser estrictamente necesario, o que yo te lo indique
+- NUNCA hagas commit ni push directo a `main` ni a `production`, sin excepciones
+- `main` reúne lo terminado y revisado: cada rama de tarea entra por PR con squash
+- `production` es lo que corre en Sevalla: solo recibe PR desde `main` o desde `hotfix/...`, mezclados con commit de mezcla, nunca con squash ni rebase. La etiqueta `vX.Y.Z` va en ese commit de mezcla (docs/05 §6 y §7)
+- Un hotfix sale de `production` en `hotfix/<descripcion>`, entra a `production` por PR y después a `main` por PR. Puedes proponerlo si es estrictamente necesario, o cuando yo te lo indique
 - Una rama por tarea con formato `<tipo>/<descripcion-corta>`:
   - Tipos: `feat`, `fix`, `hotfix`, `docs`, `refactor`, `chore`, `release`
   - Descripción en minúsculas, palabras separadas con guiones, sin acentos ni `ñ`, de 2 a 4 palabras

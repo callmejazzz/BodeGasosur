@@ -78,9 +78,9 @@ Compras capturando.
 migración de Prisma que incluye. Es lo que permite responder «¿a qué estado de base
 corresponde lo que está corriendo?» sin adivinar.
 
-**Los parches posteriores a `v1.0.0` salen de la rama de producción, no de `main`.** Se
-ramifica desde el tag, se corrige, se etiqueta `v1.0.1`, se despliega y se mezcla de vuelta
-a `main`. Así una corrección urgente no arrastra la fase que esté a medias.
+**Los parches posteriores a `v1.0.0` salen de `production`, no de `main`.** Una rama
+`hotfix/...` sale de lo que corre, se etiqueta `v1.0.1`, se despliega y vuelve a `main`
+(§7). Así una corrección urgente no arrastra lo que esté a medias en `main`.
 
 **El CHANGELOG se escribe para Compras, no para el desarrollador.** Diana y Oscar son
 quienes lo van a leer: «ahora puedes capturar en cajas o en piezas», no «refactorizado el
@@ -88,38 +88,24 @@ servicio de movimientos».
 
 ## 6. El ritual, que son cuatro pasos
 
-Al cerrar una fase, cuando su criterio de aceptación se cumple:
+Al publicar una versión, sea el cierre de una fase, una `rc` o un ajuste:
 
-1. Subir `version` en `package.json`
-2. Agregar la entrada en [`CHANGELOG.md`](../CHANGELOG.md)
-3. `git tag -a v0.2.0 -m "Fase 2 — cimientos corregidos"`
-4. `git push --follow-tags`
+1. **`release/vX.Y.Z`** sale de `main`, sube `version` en `package.json` y agrega la entrada
+   en [`CHANGELOG.md`](../CHANGELOG.md), con la línea «Etiqueta `vX.Y.Z`, sobre el commit
+   que la publica en `production`». Entra a `main` por PR, con *squash*.
+2. **Un PR de `main` a `production`**, mezclado con *Create a merge commit* (§7).
+3. **La etiqueta va en ese commit de mezcla**, que es lo que corre y lo que muestra la barra
+   lateral (§9):
 
-**Fase 6:** por decisión del proyecto, el cierre funcional de Salidas se registró sin
-cambiar `package.json` ni el CHANGELOG. La `v0.6.0` se publicó después en un commit de
-versión aparte, que agrupa los cuatro commits de la fase, y la etiqueta apunta a él.
+   ```bash
+   git fetch origin
+   git tag -a v1.0.0 -m "Versión 1.0.0" origin/production
+   git push origin v1.0.0
+   ```
 
-**Fase 7:** se construyó completa antes del registro en Git. Su cierre funcional,
-versión `v0.7.0` y documentación se reúnen en un único commit, `2ac6ca3`, etiquetado y
-publicado. Las correcciones de la revisión se publicaron como `v0.7.1` en `22c1146`.
-El ajuste posterior del teclado del selector está en `afcea45`, sin nueva etiqueta por
-decisión del proyecto: `main` va por delante de la última versión etiquetada.
+4. **Desplegar `production`**: primero `bodegasosur-ops`, después la aplicación (§8).
 
-**Fase 8:** se construyó en la rama `feat-reportes`, con un PR por entrega (#7 a #13) que
-ya traía `package.json` en `0.8.0` y su entrada del CHANGELOG. Se publica como `v0.8.0` al
-mezclar `feat-reportes` a `main` en un solo commit, que es el que lleva la etiqueta.
-
-**Fase 9:** se construyó en la rama `feat/fase-9`, con un PR por entrega (#24, #27 a #30).
-La rama `release/v0.9.0` sale de ella con `package.json` en `0.9.0`, la entrada del
-CHANGELOG y el estado de los documentos, y se mezcla a `main` en un solo commit, que lleva
-la etiqueta `v0.9.0`. Los ajustes posteriores, con el correo de la alerta rediseñado,
-entraron a `main` por PR (#32 y #33) y se publican como `v0.9.1` desde `release/v0.9.1`,
-de la misma forma.
-
-Los mensajes de commit siguen siendo prosa en español que describe decisiones. **No se
-adopta Conventional Commits:** con este desarrollo por fases y un desarrollador, el
-changelog a mano sale mejor escrito que uno generado, y los mensajes actuales documentan
-mejor el porqué.
+Los mensajes de commit siguen siendo prosa en español que describe decisiones.
 
 ## 7. Ramas: mezclar y desplegar son dos actos distintos
 
@@ -127,20 +113,51 @@ Si producción se despliega con cada push a `main`, trabajar con ramas no lo evi
 *cuándo* llega el código a `main`, pero el merge sigue siendo el despliegue.
 
 La separación se consigue con **una rama `production`**, que es de donde Sevalla despliega
-la aplicación de producción:
+la aplicación y `bodegasosur-ops`. Nació el 2026-12-15 en `v0.9.1` (`e5eead3`):
 
-| Rama | Qué pasa al empujar |
-|---|---|
-| `fase-2-uuidv7`, `fix/...` | Nada en Sevalla mientras las preview apps sigan apagadas (§8) |
-| `main` | La rama estable de desarrollo. Si existe una app de staging, despliega ahí |
-| `production` | **Producción.** Solo recibe merges de `main` en una versión etiquetada |
+| Rama | Qué guarda | Cómo entra el código |
+|---|---|---|
+| `feat/...`, `fix/...`, `docs/...` | Una tarea en curso | Commits directos |
+| `main` | Lo terminado y revisado que aún no llega a producción | PR con *squash* |
+| `release/vX.Y.Z` | La preparación de una versión (§6) | Sale de `main` y vuelve por PR |
+| `production` | **Lo que corre en Sevalla** | PR desde `main` o `hotfix/...`, con commit de mezcla |
+| `hotfix/...` | Una corrección urgente de lo que ya corre | Sale de `production` |
 
-Producción ocurre entonces por un acto deliberado —mezclar `main` en `production`— que
-además queda registrado en el historial.
+Empujar a una rama no despliega nada: Sevalla tiene `auto_deploy` apagado y no hay preview
+apps (§8). Producción ocurre por un acto deliberado -mezclar `main` en `production` y
+desplegar- que además queda registrado en el historial.
 
 Aquí sí aparece una rama larga, y la justifica **desacoplar «ya lo mezclé» de «Gasosur ya
 lo está usando»**, no mantener versiones viejas en paralelo, que no es un caso de este
-proyecto.
+proyecto. No hay una rama `development` aparte: ese papel es el de `main`.
+
+**A `production` se entra con commit de mezcla, nunca con *squash* ni *rebase*.** El
+*squash* crearía en cada publicación un commit que `main` no tiene, y el siguiente PR
+volvería a listar lo ya publicado y a repetir sus conflictos; *Rebase and merge* también
+crea commits nuevos. Con el commit de mezcla, cada PR de `main` a `production` lleva solo
+lo nuevo.
+
+**Un parche urgente**, después de `v1.0.0`:
+
+1. `hotfix/<descripcion>` sale de `production`, sin lo que esté a medias en `main`.
+2. Se corrige y se sube la versión de parche en `package.json` y en el CHANGELOG.
+3. PR a `production`, etiqueta `v1.0.1` en su commit de mezcla y despliegue, como en §6.
+4. PR de la misma rama a `main`, con *squash*, para que la siguiente versión no lo pierda.
+
+Si `main` vuelve a cambiar esas líneas antes de la siguiente versión, el PR de `main` a
+`production` marca conflicto. Se resuelve en una rama aparte, que sale de `main`, mezcla
+`production` y deja lo de `main`; el PR a `production` sale de esa rama.
+
+**Las reglas viven en dos rulesets de GitHub:**
+
+| Acción | `main` | `production` |
+|---|---|---|
+| Borrar la rama o forzar el push | Prohibido | Prohibido |
+| Quién la actualiza | El administrador, y solo mezclando un PR | Igual |
+| Método de mezcla | Solo *squash* | Solo commit de mezcla |
+| Revisión | Una aprobación de code owner | No obligatorio si ya está en `main`, y los parches no esperan |
+| Conversaciones resueltas | Obligatorias | Obligatorias |
+| Historial lineal | Obligatorio | No, porque prohíbe los commits de mezcla |
 
 ## 8. Despliegue: Sevalla + Supabase
 
@@ -289,7 +306,7 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
   cron.
 - **Desplegar código nuevo es desplegar la rama.** Cambiar variables o procesos y aplicarlos
   vuelve a montar la **misma imagen**; para llevar un commit nuevo, «Deploy now» sobre
-  `main`, y revisar que el despliegue muestre ese commit. Un proceso nuevo, como el cron, no
+  `production`, y revisar que el despliegue muestre ese commit. Un proceso nuevo, como el cron, no
   corre hasta el siguiente despliegue.
 - **Al publicar algo que cambie la alerta,** el cron se ejecuta a mano una vez antes de
   dejarlo programado, y el webhook se prueba con un evento de ejemplo desde el panel de
@@ -297,7 +314,7 @@ en su rol —la base enseña la hora de México—, así que los scripts que esc
 
 ### `bodegasosur-ops`: migraciones y respaldos
 
-Una segunda aplicación de Sevalla, del mismo repositorio y la rama `main`, construida con
+Una segunda aplicación de Sevalla, del mismo repositorio y la rama `production`, construida con
 [`Dockerfile.ops`](../Dockerfile.ops). Es la única con la credencial del dueño; la
 aplicación nunca la ve.
 

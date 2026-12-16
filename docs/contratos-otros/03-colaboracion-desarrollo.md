@@ -10,9 +10,9 @@ La persona responsable del repositorio la invita a GitHub con el nivel necesario
 trabajar en una rama y abrir un pull request. No se versionan `.env`, llaves de Clerk ni
 credenciales de bases de datos.
 
-El flujo de ramas previsto está en [05-versionado-y-despliegue.md](../05-versionado-y-despliegue.md):
-trabajo en una rama de fase o `fix/...`, integración en `main` y, cuando exista despliegue,
-promoción deliberada a `production`.
+El flujo de ramas está en [05-versionado-y-despliegue.md](../05-versionado-y-despliegue.md) §7:
+trabajo en una rama de tarea (`feat/...`, `fix/...`), integración en `main` por PR y
+promoción deliberada a `production`, que es lo que despliega Sevalla.
 
 ## 2. Base local propia
 
