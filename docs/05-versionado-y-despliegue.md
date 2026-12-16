@@ -105,7 +105,8 @@ Al publicar una versión, sea el cierre de una fase, una `rc` o un ajuste:
 
 4. **Desplegar `production`**: primero `bodegasosur-ops`, después la aplicación (§8).
 
-Los mensajes de commit siguen siendo prosa en español que describe decisiones.
+Los títulos de commit siguen [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
+con la descripción en español, y el cuerpo es prosa que describe decisiones.
 
 ## 7. Ramas: mezclar y desplegar son dos actos distintos
 

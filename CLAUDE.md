@@ -26,12 +26,14 @@
 
 ## Git commits
 
-- Título en español y en lenguaje natural (no uses Conventional Commits)
-- Empieza con un verbo en infinitivo y con mayúscula: Agregar, Corregir, Actualizar, Eliminar, Mover, Optimizar, Publicar
-- Usa un prefijo de área opcional en minúsculas, solo cuando aporte contexto: `db:...`, `docs:...`
-- Sin punto final y con máximo 72 caracteres
-  - Bien: `Corregir botón de descarga invisible en móvil`, `db: Enviar verificador SCRAM para usuario-app`
-  - Mal: `cambios`, `fix`, `Actualizado.`
+- Título con [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<tipo>(<ámbito>): <descripción>`, siempre con tipo
+  - Tipos: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `style`, `build`, `ci`, `chore`. Las ramas `hotfix/...` usan `fix`, y las `release/...`, `chore`
+  - Ámbito opcional en minúsculas, solo cuando aporte contexto: `fix(db): ...`, `feat(usuarios): ...`
+  - `!` antes de los dos puntos si el cambio rompe compatibilidad: `feat(db)!: ...`
+- La descripción va en español, después del prefijo, y empieza en minúsculas con un verbo en infinitivo: agregar, corregir, actualizar, eliminar, mover, optimizar, publicar
+- Sin punto final y con máximo 72 caracteres en todo el título
+  - Bien: `fix: corregir botón de descarga invisible en móvil`, `fix(db): enviar verificador SCRAM para usuario-app`, `chore: publicar la versión 1.0.0`
+  - Mal: `cambios`, `fix`, `Actualizado.`, `Fix: Corregir el botón`, `fix: corregido el botón`
 
 El cuerpo del commit debe respetar el siguiente formato:
 ```
