@@ -88,7 +88,7 @@ if [ -z "$archivo" ]; then
   case "$LATIDO_ENSAYO_URL" in https://*) latido="${LATIDO_ENSAYO_URL%/}" ;; *) fallar 1 "LATIDO_ENSAYO_URL no usa https." ;; esac
   case "$RESPALDO_S3_ENDPOINT" in https://*) ;; *) fallar 1 "RESPALDO_S3_ENDPOINT no usa https." ;; esac
   case "$nivel" in
-    hora) bucket="$RESPALDO_BUCKET_HORA"; limite_min=180 ;;
+    hora) bucket="$RESPALDO_BUCKET_HORA"; limite_min=240 ;;  # uno cada 3 horas, más lo que tarda en subir
     dia) bucket="$RESPALDO_BUCKET_DIA"; limite_min=$((50 * 60)) ;;
     mes) bucket="$RESPALDO_BUCKET_MES"; limite_min=$((33 * 24 * 60)) ;;
   esac

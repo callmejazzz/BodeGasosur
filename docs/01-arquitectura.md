@@ -361,7 +361,7 @@ BodeGasosur/
 │  ├─ llaves-clerk.ts              # Carga manual de llaves públicas de Clerk
 │  ├─ reenlazar-clerk.ts          # Reenlaza los usuarios al cambiar de instancia de Clerk
 │  ├─ disparar-resumen.mjs        # El cron de la alerta diaria y su latido a Healthchecks
-│  ├─ respaldar.sh                # El cron de bodegasosur-ops: pg_dump cifrado a B2 cada hora
+│  ├─ respaldar.sh                # El cron de bodegasosur-ops: pg_dump cifrado a B2 cada 3 horas
 │  ├─ ensayar-restauracion.sh     # Ensayo mensual: restaura el último respaldo en PostgreSQL 17
 │  ├─ configurar-retencion.sh     # Governance en los buckets de respaldos, con la llave maestra
 │  ├─ llaves-b2.sh                # Llaves de B2 con permisos mínimos: las crea, lista y borra

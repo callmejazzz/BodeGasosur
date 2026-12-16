@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Respaldo de la base cada hora, desde el cron de bodegasosur-ops (docs/05 §8).
+# Respaldo de la base cada 3 horas, desde el cron de bodegasosur-ops (docs/05 §8).
 #
 # pg_dump de los tres esquemas propios, cifrado al vuelo con la llave pública poscuántica de age
 # (la base nunca toca el disco sin cifrar) y subido a Backblaze B2 por su API S3. La
-# llave de B2 solo escribe. Cada copia va al bucket por hora; la de las 00:00 de la
-# Ciudad de México también al diario, y la del día 1, también al mensual.
+# llave de B2 solo escribe. Cada copia va al bucket de cada 3 horas; la de las 00:00 de
+# la Ciudad de México también al diario, y la del día 1, también al mensual.
 #
 # Avisa a Healthchecks al empezar y al terminar, con el código de salida. Nunca
 # registra la URL de la base, las llaves ni la URL del latido.

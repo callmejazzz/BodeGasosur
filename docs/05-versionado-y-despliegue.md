@@ -173,7 +173,7 @@ Mientras dure el desarrollo el sistema sigue siendo local ([01-arquitectura.md](
 | Base | Supabase Pro, **`us-east-1`** (Virginia del Norte) |
 | Conexión de la aplicación | **Directa** (`db.<proyecto>.supabase.co`), con el complemento IPv4. Supavisor en modo sesión (5432) solo como alternativa; nunca el modo transacción (6543) |
 | Conexión del dueño | **Directa**, desde `bodegasosur-ops` (migraciones y respaldos) o desde una terminal |
-| Respaldos | **Backblaze B2**, US East: un `pg_dump` cifrado cada hora, desde `bodegasosur-ops` |
+| Respaldos | **Backblaze B2**, US East: un `pg_dump` cifrado cada 3 horas, desde `bodegasosur-ops` |
 | Monitoreo de los cron | **Healthchecks.io**, plan gratuito: avisa por correo si una corrida no llega |
 
 **La base va donde está la aplicación.** Abrir el tablero suma doce consultas (cinco de sus tarjetas y siete de los contadores de la barra lateral) y confirmar un movimiento encadena varias con candados puestos: dentro de Ashburn cada ida y vuelta cuesta 1–2 ms; contra Ohio, 10–15 ms, y los candados duran lo mismo de más.
@@ -327,10 +327,10 @@ aplicación nunca la ve.
   `RESPALDO_S3_REGION`, `RESPALDO_S3_ACCESS_KEY_ID`, `RESPALDO_S3_SECRET_ACCESS_KEY`,
   `RESPALDO_BUCKET_HORA`, `RESPALDO_BUCKET_DIA`, `RESPALDO_BUCKET_MES`,
   `RESPALDO_DESTINATARIO_AGE` y `LATIDO_RESPALDO_URL`. Ninguna se copia a la aplicación.
-- **Job *Before deployment*:** `npx prisma migrate deploy`. Si falla, ese despliegue se
+- **Job *Before deployment* `predeploy-db-migrate`:** `npx prisma migrate deploy`. Si falla, ese despliegue se
   detiene y nada más cambia. Corre en cada despliegue de ops, también en uno sin código
   nuevo; sin migraciones pendientes no hace nada.
-- **Cron `respaldo-horario`:** `bash scripts/respaldar.sh`, horario `0 * * * *` en
+- **Cron `db-backup-3h`:** `bash scripts/respaldar.sh`, horario `0 */3 * * *` en
   `America/Mexico_City`, `concurrency_policy` Forbid, `active_deadline_seconds` de 600 y
   tamaño H1.
 
@@ -342,8 +342,8 @@ tanto, las migraciones expansivas de §5 mantienen funcionando la versión anter
 `seguridad` y `catalogo_gasosur` en formato *custom*, cifrado al vuelo con la llave pública
 de age y subido a B2 por su API S3 con `curl`: la base nunca toca el disco sin cifrar, y la
 contraseña de la base va en `PGPASSWORD`, no en los argumentos de `pg_dump`. Cada
-copia va al bucket por hora; la de las 00:00 también al diario, y la del día 1, también al
-mensual. Avisa a Healthchecks al empezar y al terminar, con el código de salida: 1
+copia va al bucket de cada 3 horas; la de las 00:00 también al diario, y la del día 1, también
+al mensual. Entre dos copias se pueden perder hasta 3 horas de capturas. Avisa a Healthchecks al empezar y al terminar, con el código de salida: 1
 configuración, 2 respaldo o cifrado, 3 subida. `--todos` sube a los tres buckets, para
 probar la configuración; `--local <carpeta>` deja el archivo cifrado sin subir ni avisar.
 
@@ -352,14 +352,14 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
 
 | Bucket | Bloqueo (*Object Lock*) | Modo |
 |---|---|---|
-| Por hora | 2 días | *Governance* |
+| Cada 3 horas | 2 días | *Governance* |
 | Diario | 30 días | *Governance*; *compliance* antes de los datos reales |
 | Mensual | 90 días | *Governance*; *compliance* antes de los datos reales |
 
 - **Las reglas de ciclo de vida** ocultan cada archivo un día después de que vence su
   bloqueo (a los 3, 31 y 91 días) y lo borran al día siguiente. B2 las aplica una vez al
   día, así que cada paso puede tardar hasta un día más: una copia vive de 4 a 6 días en el
-  bucket por hora, de 32 a 34 en el diario y de 92 a 94 en el mensual.
+  bucket de cada 3 horas, de 32 a 34 en el diario y de 92 a 94 en el mensual.
 - **La llave de Sevalla solo escribe** (`writeFiles`): no lee, no lista ni borra. Puede
   ocultar archivos, pero con el bloqueo la limpieza no borra nada antes de su plazo. La del
   ensayo solo lista y descarga (`listFiles` y `readFiles`).
@@ -398,17 +398,17 @@ arranque. Sevalla solo muestra la corrida fallida en su panel.
 | Monitor | Lo llama | Configuración |
 |---|---|---|
 | Alerta diaria | `disparar-resumen.mjs`, solo con el día sano (`LATIDO_ALERTA_URL`, en la aplicación) | Cron `0 8 * * *` en `America/Mexico_City`, gracia de 4 h 15 min: avisa si no llega a las 12:15 |
-| Respaldo por hora | `respaldar.sh` (`LATIDO_RESPALDO_URL`, en ops) | Cada hora, gracia de 30 min |
+| Respaldo cada 3 horas | `respaldar.sh` (`LATIDO_RESPALDO_URL`, en ops) | Cron `0 */3 * * *` en `America/Mexico_City`, gracia de 30 min |
 | Ensayo mensual | `ensayar-restauracion.sh` (`LATIDO_ENSAYO_URL`, en tu máquina) | Cada 31 días, gracia de 1 día: es el recordatorio |
 
 **El ensayo mensual** ([`ensayar-restauracion.sh`](../scripts/ensayar-restauracion.sh))
 corre en tu máquina, con Docker: `npm run respaldo:ensayar -- .env.respaldos`. Baja el
-respaldo más reciente del bucket por hora (o el de `dia` o `mes`), pide la llave privada,
+respaldo más reciente del bucket de cada 3 horas (o el de `dia` o `mes`), pide la llave privada,
 lo descifra con la imagen de ops y lo restaura en un PostgreSQL 17 sin red. Antes crea los
 roles que nombran los permisos (los de BodeGasosur y `anon`, `authenticated`, `service_role`
 y `supabase_admin`, que Supabase pone en `public`) y los dueños que trae el índice del
 respaldo, y omite `CREATE SCHEMA public` porque la base nueva ya lo tiene. Falla con un
-solo error de `pg_restore`, si el respaldo por hora tiene más de 3 horas o si no trae
+solo error de `pg_restore`, si el respaldo de cada 3 horas tiene más de 4 horas o si no trae
 usuarios ni migraciones, y avisa
 si el repositorio tiene migraciones más nuevas que el respaldo. A Healthchecks le avisa con
 el código de salida, y si se detiene antes del final, cuenta como falla. `.env.respaldos`
