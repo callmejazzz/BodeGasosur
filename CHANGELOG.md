@@ -8,6 +8,16 @@ puede hacer ahora que antes no se podía.
 
 ---
 
+## v1.0.0-rc.2 - 2026-12-17
+
+Etiqueta `v1.0.0-rc.2`, sobre el commit que la publica en `production`.
+
+Última migración incluida: `20261107120000_correo_y_preferencia`.
+
+**Lo que cambia para quien va a usar el sistema**
+
+- **Aviso de versión nueva al guardar.** Si se publica una versión mientras alguien tiene un formulario abierto, al guardar ya no aparece un falso error de conexión: baja desde arriba un aviso verde que pide recargar la página. Lo capturado no se guarda, pero sigue en pantalla hasta recargar.
+
 ## v1.0.0-rc.1 - 2026-12-16
 
 Etiqueta `v1.0.0-rc.1`, sobre el commit que la publica en `production`.
