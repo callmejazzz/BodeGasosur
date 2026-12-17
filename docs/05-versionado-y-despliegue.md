@@ -353,8 +353,8 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
 | Bucket | Bloqueo (*Object Lock*) | Modo |
 |---|---|---|
 | Cada 3 horas | 2 días | *Governance* |
-| Diario | 30 días | *Governance*; *compliance* antes de los datos reales |
-| Mensual | 90 días | *Governance*; *compliance* antes de los datos reales |
+| Diario | 30 días | *Compliance* |
+| Mensual | 90 días | *Compliance* |
 
 - **Las reglas de ciclo de vida** ocultan cada archivo un día después de que vence su
   bloqueo (a los 3, 31 y 91 días) y lo borran al día siguiente. B2 las aplica una vez al
@@ -370,16 +370,17 @@ DNS de `gasosurnet.com`. Un bucket por plazo:
   B2 le dio y la muestra una sola vez. Con `escritura` o `lectura` crea solo esa, para
   rotarla. Son llaves de varios buckets, que la consola no muestra: `--listar` enseña las
   de la cuenta y `--borrar <keyID>` borra una, con confirmación.
-- **En *governance*, quien controle la cuenta puede borrar**: crea una llave con
-  `bypassGovernance`. En *compliance* nadie puede, ni el dueño; y si el plazo quedó mal, la
-  única salida es cerrar la cuenta. Por eso se configura primero en *governance* y los
-  buckets diario y mensual pasan a *compliance* antes de cargar los datos reales de Gasosur.
-  El cambio aplica a lo que se sube después.
-- **La consola de B2 solo pone *compliance*.** El *governance* va por la API nativa:
-  `npm run respaldo:retencion -- .env.respaldos` (de ese archivo solo lee los
-  `RESPALDO_BUCKET_*`) pide la llave maestra, la única con `writeBucketRetentions`, enseña
-  la retención de cada bucket y pide confirmación; con `--ver` solo la enseña. El paso a
-  *compliance* se hace en la consola, en *Object Lock* de cada bucket.
+- **El diario y el mensual van en *compliance*** desde el 2026-12-16: nadie borra sus
+  copias antes de que venza el bloqueo, ni el dueño, y si el plazo queda mal la única
+  salida es cerrar la cuenta. En *governance*, quien controle la cuenta puede borrar con una
+  llave con `bypassGovernance`; por eso ahí solo va el de cada 3 horas. Quien tome la cuenta
+  sí puede regresar la retención por defecto a *governance*, pero solo afecta lo que se
+  suba después.
+- **La retención se fija con `npm run respaldo:retencion -- .env.respaldos`**, no en la
+  consola: su diálogo de *Object Lock* solo pide los días, no el modo. El script va por la
+  API nativa (de ese archivo solo lee los `RESPALDO_BUCKET_*`), pide la llave maestra, la
+  única con `writeBucketRetentions`, enseña la retención de cada bucket junto a la que va a
+  poner y pide confirmación; con `--ver` solo la enseña.
 - **Topes diarios de gasto en $0** (*Caps & Alerts*): la cuenta no sale del nivel gratis,
   10 GB guardados y, al día, 1 GB de descarga y 2,500 transacciones de clase B y de clase C.
   Así una llave robada no genera cobros.
@@ -582,8 +583,8 @@ conexión directa, además, la base tiene que ver la sesión cifrada. A través 
 
 **También antes de `v1.0.0`:** `bodegasosur-ops` funcionando (ver «`bodegasosur-ops`:
 migraciones y respaldos»): un respaldo en cada bucket, un ensayo de restauración completo,
-los tres monitores de Healthchecks y los buckets diario y mensual en *compliance* antes de
-los datos reales. Sin PITR, el respaldo diario de Supabase puede perder un día de capturas,
+los tres monitores de Healthchecks y los buckets diario y mensual en *compliance* (desde el
+2026-12-16). Sin PITR, el respaldo diario de Supabase puede perder un día de capturas,
 y se borra junto con el proyecto.
 
 ### La seguridad no se delega
