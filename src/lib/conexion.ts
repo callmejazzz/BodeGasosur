@@ -1,5 +1,6 @@
-import { unstable_rethrow } from "next/navigation";
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { SIN_CONEXION } from "@/lib/mensajes";
+import { avisarVersionNueva } from "@/lib/version-nueva";
 
 /**
  * Una Server Action que no llega al servidor rechaza su promesa y, sin esto, la pantalla
@@ -11,6 +12,10 @@ export async function llamarAlServidor<T>(llamada: () => Promise<T>, siNoLlega: 
   } catch (error) {
     // Las redirecciones de Next también llegan como error
     unstable_rethrow(error);
+    if (unstable_isUnrecognizedActionError(error)) {
+      avisarVersionNueva();
+      return siNoLlega("");
+    }
     console.warn("No se pudo llamar al servidor:", error);
     return siNoLlega(SIN_CONEXION);
   }
