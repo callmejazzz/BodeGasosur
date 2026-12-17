@@ -461,12 +461,17 @@ fijas.
 
 Cuando se promueve una versión, alguien puede llevar horas con la pantalla de captura
 abierta: su navegador tiene el JavaScript anterior, que invoca acciones de servidor cuyos
-identificadores acaban de cambiar. El síntoma sería un error opaco justo al guardar.
+identificadores acaban de cambiar.
 
 El `Dockerfile` construye con un `NEXT_DEPLOYMENT_ID` propio de cada build —Sevalla no
-expone el commit al construir—, y Next.js compara el de cada petición con el suyo: si no
-coinciden, recarga la página completa en lugar de fallar. Va solo en el build; definirlo
-distinto al arrancar lo pisaría.
+expone el commit al construir—, y Next.js compara el de cada petición con el suyo. Al
+navegar o refrescar, como al volver a la pestaña, si no coinciden recarga la página completa
+con la versión nueva. Va solo en el build; definirlo distinto al arrancar lo pisaría.
+
+Una Server Action no recarga nada: el servidor responde 409 y Next.js lanza
+`UnrecognizedActionError`. [`llamarAlServidor`](../src/lib/conexion.ts) lo reconoce con
+`unstable_isUnrecognizedActionError` y, en lugar del aviso de conexión, baja desde arriba un
+aviso verde que pide recargar la página. Lo capturado no se guarda, pero sigue a la vista.
 
 ### Migraciones y primer arranque
 
@@ -563,9 +568,14 @@ están comprobados; falta el 5:
 4. *Enforce SSL* encendido en Supabase, después de comprobar el punto 3.
    **Comprobado el 2026-12-01:** encendido, y `revisar-conexion.mjs` volvió a cumplir los
    puntos 1 a 3 con la aplicación respondiendo normal.
-5. Desplegar con un formulario abierto recarga la página en vez de fallar al guardar. Se
-   prueba con un despliegue que lleve un commit nuevo: con el mismo código, el build puede
-   salir de la caché con el mismo `NEXT_DEPLOYMENT_ID`, y no habría nada que probar.
+5. Desplegar con un formulario abierto no falla al guardar: aparece el aviso de versión
+   nueva, y una pestaña que se vuelve a mirar se recarga sola. Se prueba con un despliegue
+   que lleve un commit nuevo: con el mismo código, el build puede salir de la caché con el
+   mismo `NEXT_DEPLOYMENT_ID`, y no habría nada que probar.
+   **Probado el 2026-12-17 con `v1.0.0-rc.1`:** la pestaña que se volvió a mirar se recargó
+   sola con la versión nueva, pero guardar el formulario abierto mostró el aviso de conexión,
+   sin recargar ni guardar. El aviso de versión nueva lo corrige; se comprueba en el
+   siguiente despliegue.
 
 Los puntos 1 a 3 los comprueba [`revisar-conexion.mjs`](../scripts/revisar-conexion.mjs)
 desde el *Web terminal* de la aplicación, con `node scripts/revisar-conexion.mjs`. Usa la
