@@ -8,6 +8,27 @@ puede hacer ahora que antes no se podía.
 
 ---
 
+## v1.0.0-rc.1 - 2026-12-16
+
+Etiqueta `v1.0.0-rc.1`, sobre el commit que la publica en `production`.
+
+Última migración incluida: `20261107120000_correo_y_preferencia`.
+
+**Lo que cambia para quien va a usar el sistema**
+
+- **Registro solo por invitación.** Nadie crea una cuenta por su lado: el acceso es solo por invitación mediante correo
+  electrónico, y la invitación vale 7 días. Las pendientes se ven en la misma pantalla y se pueden revocar. Quien acepta entra sin rol hasta que el Superadmin se lo asigna.
+- **Listas de 10 registros por página.** Aplica a las listas, reportes, partidas al capturar y los selectores con búsqueda.
+
+**Por dentro**
+
+- **Respaldos fuera de Supabase.** Cada 3 horas, una copia cifrada de la base se guarda en Backblaze B2, en otra cuenta y con otro proveedor. Las copias de cada 3 horas duran unos días, la diaria 30 y la mensual 90; nadie puede borrar la diaria ni la mensual antes de su plazo. Se realiza un ensayo mensual de restauración de la última copia para comprobar que sirve.
+- **Las migraciones corren antes de cada despliegue**, desde una aplicación aparte que es la única con la credencial del dueño de la base.
+- **Healthchecks.io avisa por correo** si un respaldo no corre o falla, o si la alerta de correo diaria no salió.
+- **Clerk de producción** en `clerk.gasosurnet.com`, y la aplicación solo acepta las sesiones emitidas para su propio dominio.
+- **Conexión a la base comprobada desde Sevalla:** menos de 2 ms, zona horaria UTC y TLS 1.3 validado contra el CA de Supabase, con *Enforce SSL* encendido.
+- **Lo que corre en Sevalla sale de la rama `production`**: mezclar en `main` ya no despliega.
+
 ## v0.9.1 - 2026-11-23
 
 Etiqueta `v0.9.1`, sobre el commit que la publica en `main`.
