@@ -72,8 +72,7 @@ async function aplicar(db: ClienteWebhook, evento: WebhookEvent) {
     // Registrarse en Clerk NO da acceso: sin fila en `Usuario` no se entra, y
     // esa fila la crea el Superadmin. Crearla aquí volvería automático el
     // acceso de cualquiera que se registre y borraría la negación por omisión.
-    // Cuando exista `InvitacionAcceso`, este es el evento que la consumirá:
-    // Clerk no emite ningún evento propio al aceptarse una invitación.
+    // Con invitación tampoco: el rol se concede después, en /usuarios.
     case "user.created":
       return;
 

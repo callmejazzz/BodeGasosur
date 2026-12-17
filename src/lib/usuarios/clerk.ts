@@ -4,13 +4,7 @@ import { POR_PAGINA } from "@/lib/paginacion";
 import { hastaElPlazo } from "@/lib/plazo";
 
 /**
- * Lectura de identidades en Clerk.
- *
- * Vive aparte de `repo.ts` por una razón que no es de orden: esto son
- * peticiones HTTP, y **no pueden ocurrir dentro de la transacción de
- * `consultar()`**. Esa transacción es REPEATABLE READ READ ONLY, y meterle una
- * espera de red retendría una conexión de PostgreSQL mientras tanto. Se leen
- * las dos fuentes por separado y se combinan en memoria.
+ * Identidades e invitaciones en Clerk
  */
 
 export type IdentidadClerk = {
@@ -37,11 +31,6 @@ function aIdentidad(u: UsuarioDeClerk): IdentidadClerk {
   };
 }
 
-/**
- * Una página de 100, como las demás listas; Clerk admite hasta 500 por petición.
- * Su SDK no acepta señal: al abortarse se deja de esperar y la petición se
- * cierra sola después.
- */
 export async function listarIdentidades(pagina: number, tamano = POR_PAGINA, senial?: AbortSignal) {
   const clerk = await clerkClient();
   const lista = clerk.users.getUserList({
@@ -52,6 +41,54 @@ export async function listarIdentidades(pagina: number, tamano = POR_PAGINA, sen
   const { data, totalCount } = await (senial ? hastaElPlazo(lista, senial) : lista);
 
   return { identidades: data.map(aIdentidad), total: totalCount };
+}
+
+// ───────────────────────────── Invitaciones ─────────────────────────────
+
+export const VIGENCIA_INVITACION_DIAS = 7;
+
+export type InvitacionPendiente = { id: string; correo: string; enviadaEn: Date };
+
+export async function listarInvitacionesPendientes(pagina: number, tamano = POR_PAGINA) {
+  const clerk = await clerkClient();
+  const { data, totalCount } = await clerk.invitations.getInvitationList({
+    status: "pending",
+    limit: tamano,
+    offset: (pagina - 1) * tamano,
+  });
+  const invitaciones: InvitacionPendiente[] = data.map((i) => ({
+    id: i.id,
+    correo: i.emailAddress,
+    enviadaEn: new Date(i.createdAt),
+  }));
+  return { invitaciones, total: totalCount };
+}
+
+export async function correoTieneCuenta(correo: string): Promise<boolean> {
+  const clerk = await clerkClient();
+  const { totalCount } = await clerk.users.getUserList({ emailAddress: [correo], limit: 1 });
+  return totalCount > 0;
+}
+
+export async function correoTieneInvitacion(correo: string): Promise<boolean> {
+  const clerk = await clerkClient();
+  const { data } = await clerk.invitations.getInvitationList({ status: "pending", query: correo });
+  return data.some((i) => i.emailAddress.toLowerCase() === correo);
+}
+
+export async function crearInvitacion(correo: string, redirectUrl: string | undefined) {
+  const clerk = await clerkClient();
+  await clerk.invitations.createInvitation({
+    emailAddress: correo,
+    expiresInDays: VIGENCIA_INVITACION_DIAS,
+    ignoreExisting: true,
+    redirectUrl,
+  });
+}
+
+export async function revocarInvitacion(id: string) {
+  const clerk = await clerkClient();
+  await clerk.invitations.revokeInvitation(id);
 }
 
 /**

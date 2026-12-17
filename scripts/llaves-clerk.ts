@@ -13,7 +13,7 @@
 
 import "dotenv/config";
 import { Client } from "pg";
-import { esEjecucionDirecta } from "../prisma/comun";
+import { describirBase, esEjecucionDirecta } from "../prisma/comun";
 
 /** La plantilla JWT de Clerk y la audiencia que la base exige. */
 export const AUDIENCIA = "bodegasosur-db";
@@ -82,6 +82,8 @@ export async function cargarLlavesDeClerk(urlDueno: string, emisor: string) {
 async function main() {
   const urlDueno = process.env.DATABASE_URL_MIGRACIONES;
   if (!urlDueno) throw new Error("Falta DATABASE_URL_MIGRACIONES: las llaves las carga el dueño del esquema.");
+  const { base, servidor } = describirBase(urlDueno);
+  console.log(`Base ${base} (${servidor}).`);
 
   const indiceDesactivar = process.argv.indexOf("--desactivar");
   if (indiceDesactivar > 0) {

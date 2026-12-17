@@ -5,7 +5,7 @@ import { ESTILO_PASO, PiePaginacion } from "@/components/ui/paginacion";
 import { acotarPagina, paginaDeFila, POR_PAGINA, saltoDe, type Pagina } from "@/lib/paginacion";
 
 /*
-  Páginas de 100 en una lista que se edita en el formulario. Las filas de
+  Páginas de `POR_PAGINA` en una lista que se edita en el formulario. Las filas de
   otras páginas siguen en el formulario, ocultas: lo capturado no se pierde y
   se envía completo. Cada fila marca su posición con `data-fila`.
 */

@@ -1,6 +1,6 @@
 {
   "name": "bodegasosur",
-  "version": "0.9.1",
+  "version": "1.0.0-rc.1",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -24,7 +24,12 @@
     "db:fixtures": "tsx prisma/fixtures.ts",
     "datos:migrar": "tsx prisma/migracion-datos/migrar.ts",
     "acceso:arranque": "tsx scripts/arranque-superadmin.ts",
+    "acceso:reenlazar": "tsx scripts/reenlazar-clerk.ts",
     "prod:bootstrap": "tsx scripts/bootstrap-produccion.ts",
+    "respaldo:llave": "docker build -q -f Dockerfile.ops -t bodegasosur:ops . > /dev/null && docker run --rm --network none bodegasosur:ops age-keygen",
+    "respaldo:ensayar": "bash scripts/ensayar-restauracion.sh",
+    "respaldo:retencion": "bash scripts/configurar-retencion.sh",
+    "respaldo:llaves-b2": "bash scripts/llaves-b2.sh",
     "test": "vitest run",
     "correo:muestra": "tsx scripts/muestra-correo.tsx",
     "correo:estados": "tsx scripts/mostrar-estados-correo.ts",

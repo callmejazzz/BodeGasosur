@@ -17,7 +17,7 @@ a qué costo unitario, a qué área se destina y con qué observaciones.
 | Autenticación   | **Clerk**                                                                  | Identidad delegada: contraseñas, sesiones y bloqueo por intentos dejan de ser código nuestro (§3.6)      |
 | Autorización    | **PostgreSQL**, con tres roles y la bandera `puedeAutorizar`               | Los permisos se leen de la base en cada petición, así que revocar surte efecto de inmediato (§3.3, §3.6) |
 | Invariantes     | **En la base**, como `CHECK` y triggers                                    | La capa de servicios no es el único escritor y nunca lo será (§3.7)                                      |
-| Entorno         | **Local durante el desarrollo**; producción en **Sevalla** (app, `bode.gasosurnet.com`) + **Supabase** (base) | Ver [05](05-versionado-y-despliegue.md) §8; cierra el hallazgo **D1** de la [auditoría](cimientos-word/04-auditoria-arquitectura.docx) |
+| Entorno         | **Local durante el desarrollo**; producción en **Sevalla** (app, `bode.gasosurnet.com`, y `bodegasosur-ops` para migraciones y respaldos) + **Supabase** (base) + **Backblaze B2** (respaldos cifrados) | Ver [05](05-versionado-y-despliegue.md) §8; cierra el hallazgo **D1** de la [auditoría](cimientos-word/04-auditoria-arquitectura.docx) |
 | Identificadores | **UUIDv7** nativo como llave primaria                                      | El catálogo de estaciones es global; los ids no pueden chocar entre proyectos (§3.5)                     |
 | URLs            | Por **clave de negocio**, no por id                                        | `/estaciones/ES05588`, no un UUID que nadie puede dictar por teléfono                                    |
 | Cantidades      | **Unidades base enteras**, normalizadas desde `UNIDAD` o `CAJA`            | Existencia y PEPS nunca operan con cajas; el factor usado queda congelado en cada partida                 |
@@ -196,9 +196,12 @@ romperla es una consulta ahorrada por petición:
 Tres consecuencias que se siguen:
 
 - **Existir en Clerk no es tener acceso.** Sin fila en `Usuario` no se entra, ni con una
-  sesión válida. El registro en Clerk es por invitación, y el alta la hace el Superadmin
-  **después**, desde la pantalla de usuarios: el enlace se hace sobre el `clerkUserId`,
-  que es inmutable, y no sobre el correo, que la gente cambia.
+  sesión válida. Clerk está en modo *Invite-only*: solo se registra quien recibe una
+  invitación, que el Superadmin manda desde la pantalla de usuarios y vence a los 7 días.
+  El alta la hace el Superadmin **después**, en la misma pantalla: el enlace se hace sobre
+  el `clerkUserId`, que es inmutable, y no sobre el correo, que la gente cambia. Por eso la
+  invitación no lleva el rol: Clerk no avisa cuando se acepta, y ligarla por correo
+  rompería esa regla.
 - **La cuenta de Clerk puede desaparecer; el libro no.** La bitácora apunta al UUID local,
   así que el sistema sigue diciendo quién autorizó cada salida años después de que esa
   persona salió de la empresa.
@@ -206,6 +209,9 @@ Tres consecuencias que se siguen:
   Server Action es una URL propia e invocable directamente, y `clerkMiddleware()` no la
   protege — CVE-2025-29927 fue exactamente esa clase de defecto. La frontera está en
   `accionProtegida` (§4.1).
+- **Solo cuentan las sesiones emitidas para esta aplicación.** `clerkMiddleware()` recibe
+  `authorizedParties` con el origen de `URL_APLICACION`, y Clerk trata como sesión cerrada
+  un token cuyo `azp` sea otro, por ejemplo el de otro subdominio de `gasosurnet.com`.
 
 ### 3.7 Un invariante que solo está escrito en español no existe
 
@@ -353,6 +359,13 @@ BodeGasosur/
 │  ├─ armar-migracion.sh          # Junta prisma/sql/ con el DDL generado
 │  ├─ arranque-superadmin.ts      # El primer Superadmin, desde su identidad en Clerk
 │  ├─ llaves-clerk.ts              # Carga manual de llaves públicas de Clerk
+│  ├─ reenlazar-clerk.ts          # Reenlaza los usuarios al cambiar de instancia de Clerk
+│  ├─ disparar-resumen.mjs        # El cron de la alerta diaria y su latido a Healthchecks
+│  ├─ respaldar.sh                # El cron de bodegasosur-ops: pg_dump cifrado a B2 cada 3 horas
+│  ├─ ensayar-restauracion.sh     # Ensayo mensual: restaura el último respaldo en PostgreSQL 17
+│  ├─ configurar-retencion.sh     # Retención de los buckets de respaldos, con la llave maestra
+│  ├─ llaves-b2.sh                # Llaves de B2 con permisos mínimos: las crea, lista y borra
+│  ├─ b2-maestra.sh               # Lo común de los dos anteriores: pide la llave maestra
 │  └─ bootstrap-produccion.ts     # Plan B: producción limpia, manual y con confirmación
 ├─ certificates/                  # El CA de Supabase, para sslmode=verify-full
 ├─ prisma.config.ts               # Prisma 7 lee aquí la URL de conexión
@@ -363,7 +376,7 @@ BodeGasosur/
 │  │  │  ├─ layout.tsx            # Barra lateral + área de contenido
 │  │  │  ├─ page.tsx              # Tablero
 │  │  │  ├─ catalogos/            # Índice, listado, alta y edición genérica
-│  │  │  ├─ usuarios/             # Administración de acceso
+│  │  │  ├─ usuarios/             # Administración de acceso e invitaciones
 │  │  │  ├─ entradas/             # Listado, captura, detalle y Server Actions
 │  │  │  ├─ salidas/              # Lista, pendientes, captura, detalle y seis Server Actions
 │  │  │  ├─ traspasos/            # Lista, captura, detalle y cuatro Server Actions
@@ -395,6 +408,7 @@ BodeGasosur/
 │     └─ salidas/                 # Formulario, lecturas, PEPS, servicio y pruebas
 ├─ docker-compose.yml             # PostgreSQL local
 ├─ Dockerfile                     # La imagen de producción (standalone, Node 24)
+├─ Dockerfile.ops                 # La de bodegasosur-ops: Prisma, pg_dump 17, age 1.4 y curl
 └─ .env.example
 ```
 

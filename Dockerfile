@@ -38,6 +38,8 @@ COPY --from=construccion --chown=node:node /app/public ./public
 COPY --chown=node:node certificates ./certificates
 # Lo corre el proceso cron de Sevalla: node scripts/disparar-resumen.mjs
 COPY --chown=node:node scripts/disparar-resumen.mjs ./scripts/disparar-resumen.mjs
+# Revisión de latencia, zona horaria y TLS desde el Web terminal
+COPY --chown=node:node scripts/revisar-conexion.mjs ./scripts/revisar-conexion.mjs
 USER node
 EXPOSE 8080
 CMD ["node", "server.js"]

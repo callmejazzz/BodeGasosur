@@ -15,8 +15,10 @@
 
 ## Git branches
 
-- NUNCA hagas commit ni push directo a `main`
-- Única excepción: un hotfix para producción, y puedes proponerlo en caso de ser estrictamente necesario, o que yo te lo indique
+- NUNCA hagas commit ni push directo a `main` ni a `production`, sin excepciones
+- `main` reúne lo terminado y revisado: cada rama de tarea entra por PR con squash
+- `production` es lo que corre en Sevalla: solo recibe PR desde `main` o desde `hotfix/...`, mezclados con commit de mezcla, nunca con squash ni rebase. La etiqueta `vX.Y.Z` va en ese commit de mezcla (docs/05 §6 y §7)
+- Un hotfix sale de `production` en `hotfix/<descripcion>`, entra a `production` por PR y después a `main` por PR. Puedes proponerlo si es estrictamente necesario, o cuando yo te lo indique
 - Una rama por tarea con formato `<tipo>/<descripcion-corta>`:
   - Tipos: `feat`, `fix`, `hotfix`, `docs`, `refactor`, `chore`, `release`
   - Descripción en minúsculas, palabras separadas con guiones, sin acentos ni `ñ`, de 2 a 4 palabras
@@ -24,12 +26,14 @@
 
 ## Git commits
 
-- Título en español y en lenguaje natural (no uses Conventional Commits)
-- Empieza con un verbo en infinitivo y con mayúscula: Agregar, Corregir, Actualizar, Eliminar, Mover, Optimizar, Publicar
-- Usa un prefijo de área opcional en minúsculas, solo cuando aporte contexto: `db:...`, `docs:...`
-- Sin punto final y con máximo 72 caracteres
-  - Bien: `Corregir botón de descarga invisible en móvil`, `db: Enviar verificador SCRAM para usuario-app`
-  - Mal: `cambios`, `fix`, `Actualizado.`
+- Título con [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<tipo>(<ámbito>): <descripción>`, siempre con tipo
+  - Tipos: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `style`, `build`, `ci`, `chore`. Las ramas `hotfix/...` usan `fix`, y las `release/...`, `chore`
+  - Ámbito opcional en minúsculas, solo cuando aporte contexto: `fix(db): ...`, `feat(usuarios): ...`
+  - `!` antes de los dos puntos si el cambio rompe compatibilidad: `feat(db)!: ...`
+- La descripción va en español, después del prefijo, y empieza en minúsculas con un verbo en infinitivo: agregar, corregir, actualizar, eliminar, mover, optimizar, publicar
+- Sin punto final y con máximo 72 caracteres en todo el título
+  - Bien: `fix: corregir botón de descarga invisible en móvil`, `fix(db): enviar verificador SCRAM para usuario-app`, `chore: publicar la versión 1.0.0`
+  - Mal: `cambios`, `fix`, `Actualizado.`, `Fix: Corregir el botón`, `fix: corregido el botón`
 
 El cuerpo del commit debe respetar el siguiente formato:
 ```
@@ -79,7 +83,16 @@ Título con el mismo formato y en español, igual que los commits. Cuerpo del PR
 
 ## Forma de trabajar
 
+- Respóndeme siempre en español, nunca en otro idioma: respuestas, resúmenes, preguntas y explicaciones
 - Si algo es ambiguo, pregunta antes de asumir
 - Explícame qué hace cada comando antes de ejecutar algo que modifique archivos, la BD o git
 - Al terminar una tarea: resume qué cambiaste y qué falta probar
 - No borres archivos ni código que no entiendas; pregunta primero
+
+## Fuentes de información
+
+- Antes de dar un veredicto, revisa que tus fuentes sean las más actualizadas: la página publicada y su fecha de actualización, no un buscador o índice que pueda estar desfasado (por ejemplo, el `search_docs` de un MCP) ni lo que recuerdes
+- Si hay un repositorio oficial en GitHub, contrasta ahí la información: el archivo vigente en la rama principal y su historial de commits
+- Si las fuentes no coinciden, dímelo y explícame cuál es la más reciente
+- Indícame de dónde obtuviste cada dato: URL y, si la tiene, fecha de actualización
+- Deja abiertas en tu navegador las URL de las fuentes que consultaste

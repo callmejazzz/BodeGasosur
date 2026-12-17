@@ -1,7 +1,7 @@
-// Las listas muestran hasta 100 registros por página; el 101 abre la segunda.
+// Las listas muestran hasta 10 registros por página; el 11 abre la segunda.
 // La página vive en la URL junto a los filtros: /entradas?q=…&pagina=2
 
-export const POR_PAGINA = 100;
+export const POR_PAGINA = 10;
 export const PARAMETRO_PAGINA = "pagina";
 
 /** Ya acotada a las que hay: `actual` nunca pasa de `ultima`. */
