@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { esMX } from "@clerk/localizations";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AvisoVersionNueva } from "@/components/aviso-version-nueva";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ClerkProvider localization={localizacion} afterSignOutUrl="/sign-in">
           {children}
         </ClerkProvider>
+        <AvisoVersionNueva />
       </body>
     </html>
   );
